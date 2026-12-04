@@ -139,3 +139,40 @@ export function createSynth(): { tone(midi: number, vel: number, delaySec: numbe
 - [ ] **Step 3: Light theme**: confirm that every colour is a token. White keys use `--color-card`, with border `--color-card-border` in light mode so they stay visible on `#f4f1ff`. Black keys use `--color-text`.
 - [ ] **Step 4: Verify** that `npm test && npm run check && npm run build` pass. In browser devtools at 360×740 and 390×844: no horizontal scroll, keyboard full width at the bottom, emojis above it, dock pill visible and clickable, tapping keys plays. Toggle the light theme and confirm the keys and emojis are legible. Emulate reduced motion and confirm nothing moves but playback still lights keys.
 - [ ] **Step 5: Commit** with `git commit -m "feat(piano): phone layout, reduced motion, light theme"`.
+
+### Task 5: Playback controls (spec addendum)
+
+**Files:** Create `src/lib/piano/queue.ts`, `src/lib/piano/queue.test.ts`. Modify `src/lib/piano/scheduler.ts`, `src/lib/piano/scheduler.test.ts`, `src/components/PianoScene.astro`.
+
+**Interfaces — Produces:**
+```ts
+// scheduler.ts (extended)
+play(piece: Piece, onEnd?: () => void, fromSec?: number): void; // events before fromSec are skipped
+pause(): number | null;   // stops like stop(), returns elapsed seconds into the piece (null if idle)
+// queue.ts
+export type Repeat = "off" | "all" | "one";
+export function createQueue(size: number, random?: () => number): {
+  readonly current: number | null; readonly shuffle: boolean; readonly repeat: Repeat;
+  jump(i: number): number;          // make i current (keeps order)
+  next(auto: boolean): number | null; // auto=true at piece end: respects repeat (one → same, off at end → null); manual always moves, wrapping
+  prev(): number;                    // manual, wraps
+  setShuffle(on: boolean): void;     // on: new random order with current first; off: natural order, current kept
+  cycleRepeat(): Repeat;             // off → all → one → off
+};
+```
+
+- [ ] **Step 1: Failing queue tests** (`queue.test.ts`, inject a seeded `random`):
+  - `starts idle`: `current === null`; `next(false)` returns 0.
+  - `repeat off stops after last`: jump(4); `next(true)` is `null`. `next(false)` wraps to 0.
+  - `repeat all wraps`: cycleRepeat() once, then from 4, `next(true)` is 0.
+  - `repeat one replays on auto, moves on manual`: cycleRepeat() twice, jump(2): `next(true)` is 2; `next(false)` is 3.
+  - `prev wraps`: jump(0); `prev()` is 4.
+  - `shuffle visits every piece once per cycle and keeps current`: jump(2), setShuffle(true), then 4× `next(false)` → the five indices seen (including 2 first) are a permutation of 0..4.
+  - `shuffle off restores natural order`: after shuffling, setShuffle(false) with current c → `next(false)` is (c+1)%5.
+  - `cycleRepeat cycles`: returns "all", "one", "off".
+- [ ] **Step 2: Failing scheduler tests:** `resumes from offset` (play with `fromSec = 1.5` sends only events with time ≥ 1.5, the first with delay ≈ 0); `pause returns elapsed and silences` (advance 1.2s, `pause()` ≈ 1.2, no further events, `playing === null`, onEnd never called); `pause when idle returns null`.
+- [ ] **Step 3:** Run `npx vitest run src/lib/piano`. Expected: new tests FAIL.
+- [ ] **Step 4: Implement** queue.ts and the scheduler changes. Run the same command. Expected: PASS.
+- [ ] **Step 5: UI** in `PianoScene.astro`: a `.ps-controls` row under the keyboard (inside `.ps-center`, `pointer-events:auto`) with buttons `data-ctl="shuffle|prev|play|next|repeat"`, labels "Shuffle", "Previous", "Play"/"Pause", "Next", "Repeat: off/all/one", `aria-pressed` on shuffle/repeat, and a "1" badge for repeat one. The scene keeps `pausedAt: number | null` per current piece. Playing a piece = `stopPlayback()` then `player.play(piece, onPieceEnd, from)`, updating the emoji glow, LCD and play/pause button. `onPieceEnd` waits 1500ms (a cancellable timer, cleared by `stopPlayback`) and then plays `queue.next(true)`, or resets the UI if that's null. Emoji click = `queue.jump(i)` and play. Pause = `player.pause()` + `synth.silence()` and keep the emoji glow; the LCD shows "paused: <title>". Leaving minimized does a full reset (including `pausedAt`); the queue's shuffle/repeat survive within the page view. Phones: the controls sit between the keyboard and the dock pill (raise `--dock` accordingly), and the emoji/LCD offsets follow.
+- [ ] **Step 6: Verify:** `npm test && npm run check && npm run build` pass; the headless browser check covers play→pause→resume continuing (keys keep lighting), next/prev changing the LCD title, repeat one replaying the same title after a piece ends (use the shortest piece), repeat off stopping after the last piece, shuffle toggling `aria-pressed`, Esc mid-song stopping everything, and the 360px layout with controls above the dock and no overlap.
+- [ ] **Step 7: Commit** with `git commit -m "feat(piano): shuffle, repeat and transport controls"`.

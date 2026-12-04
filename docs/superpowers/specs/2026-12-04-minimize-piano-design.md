@@ -56,3 +56,22 @@ autoplay rules are therefore satisfied).
   `PianoScene.astro` component rendered from `WindowChrome.astro`.
 - Mobile breakpoint, key range on phones, emoji positions.
 - Reference mockup: `.superpowers/brainstorm/*/content/piano-v5.html` (gitignored, local only).
+
+## Addendum (2026-12-04): playback controls
+Approved by Hannah after the first build. A row of controls sits below the keyboard
+(on phones: between the keyboard and the dock pill):
+
+`🔀 shuffle · ⏮ previous · ⏯ play/pause · ⏭ next · 🔁 repeat`
+
+- **Play/pause** really pauses mid-song and resumes from the same spot. Play with nothing
+  selected starts the first piece (or a random one when shuffle is on).
+- **Shuffle** (toggle): next/previous follow a random order with no repeats until every piece
+  has played. Turning it on keeps the current piece playing.
+- **Repeat** cycles off → all → one; repeat-one shows a small "1" badge.
+  - off: when a piece ends the next starts; after the last piece in the order, playback stops.
+  - all: loops through the order forever (background music).
+  - one: the current piece loops. Manual next/previous still move to another piece.
+- Auto-advance waits ~1.5s after a piece ends so the last chord rings out.
+- Clicking an emoji still jumps straight to that piece (and continues from there).
+- Active controls glow pink like the emojis; real buttons with `aria-pressed`/labels.
+- Shuffle and repeat are not persisted between visits.
