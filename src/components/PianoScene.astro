@@ -252,9 +252,9 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     display: none;
   }
 
-  /* Phones: keyboard spans the full width at the bottom (above the dock pill), the emojis sit
+  /* Phones (and short landscape screens): keyboard spans the full width at the bottom (above the dock pill), the emojis sit
      in a row above it, and the "now playing" line above them. */
-  @media (max-width: 640px) {
+  @media (max-width: 640px), (max-height: 480px) {
     #piano-scene {
       --pad: 6px;
       --dock: 84px; /* dock pill (bottom-6 + its height) plus breathing room */
@@ -367,7 +367,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
 
   const player = createPlayer(
     {
-      now: () => performance.now() / 1000,
+      now: () => synth.now(), // audio clock, not wall clock: see synth.now()
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
       clearTimer: (h) => window.clearTimeout(h as number),
     },
@@ -477,13 +477,25 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     });
   });
 
+  // Hand-played keys sound on press. A touch press doesn't count as a user gesture for
+  // starting audio, so until audio is running the note waits for the release (which does).
+  let pendingKey: number | null = null;
+  const playKey = (midi: number) => {
+    synth.tone(midi, 0.85, 0);
+    light(midi, false);
+  };
   scene.addEventListener("pointerdown", (e) => {
     const key = (e.target as Element).closest<HTMLElement>("[data-midi]");
     if (!key) return;
     const midi = Number(key.dataset.midi);
-    void synth.resume();
-    synth.tone(midi, 0.85, 0);
-    light(midi, false);
+    if (synth.isRunning()) playKey(midi);
+    else pendingKey = midi;
+  });
+  scene.addEventListener("pointerup", () => {
+    if (pendingKey === null) return;
+    const midi = pendingKey;
+    pendingKey = null;
+    synth.resume().then(() => playKey(midi), () => {});
   });
 
   document.addEventListener("windowstate", (e) => {

@@ -93,8 +93,16 @@ export function createSynth() {
 
   async function resume() {
     const { ctx } = init();
-    if (ctx.state === "suspended") await ctx.resume();
+    // iOS: without this, Web Audio is muted when the ringer switch is on silent
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = "playback";
+    if (ctx.state !== "running") await ctx.resume(); // "suspended" or iOS "interrupted"
   }
 
-  return { tone, silence, resume };
+  /** Audio-clock seconds. Drive the scheduler from this so a paused/interrupted context
+   *  pauses the song instead of piling notes up into one burst when it resumes. */
+  const now = () => init().ctx.currentTime;
+  const isRunning = () => a?.ctx.state === "running";
+
+  return { tone, silence, resume, now, isRunning };
 }
