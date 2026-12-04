@@ -269,7 +269,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     background: transparent;
     border: none;
   }
-  /* Walking pink kitty: legs step and tail swishes while music plays. */
+  /* Walking pink kitty: body stays level; legs step and tail swishes while music plays. */
   .ps-cat {
     position: absolute;
     top: 50%;
@@ -298,9 +298,6 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   .ps-cat-blush {
     fill: #ff7fbf;
   }
-  .ps-progress.playing .ps-cat svg {
-    animation: ps-waddle 0.6s ease-in-out infinite;
-  }
   .ps-progress.playing .ps-cat-legs rect {
     animation: ps-step 0.3s steps(1) infinite;
   }
@@ -309,15 +306,6 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   }
   .ps-progress.playing .ps-cat-tail {
     animation: ps-swish 0.8s ease-in-out infinite alternate;
-  }
-  @keyframes ps-waddle {
-    0%,
-    100% {
-      transform: translate(-50%, -64%) rotate(-2deg);
-    }
-    50% {
-      transform: translate(-50%, -68%) rotate(2deg);
-    }
   }
   @keyframes ps-step {
     50% {
@@ -612,7 +600,6 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   @media (prefers-reduced-motion: reduce) {
     .ps-emo,
     .ps-stars i,
-    .ps-progress.playing .ps-cat svg,
     .ps-progress.playing .ps-cat-legs rect,
     .ps-progress.playing .ps-cat-tail {
       animation: none;
