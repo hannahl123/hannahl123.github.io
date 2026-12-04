@@ -176,3 +176,22 @@ export function createQueue(size: number, random?: () => number): {
 - [ ] **Step 5: UI** in `PianoScene.astro`: a `.ps-controls` row under the keyboard (inside `.ps-center`, `pointer-events:auto`) with buttons `data-ctl="shuffle|prev|play|next|repeat"`, labels "Shuffle", "Previous", "Play"/"Pause", "Next", "Repeat: off/all/one", `aria-pressed` on shuffle/repeat, and a "1" badge for repeat one. The scene keeps `pausedAt: number | null` per current piece. Playing a piece = `stopPlayback()` then `player.play(piece, onPieceEnd, from)`, updating the emoji glow, LCD and play/pause button. `onPieceEnd` waits 1500ms (a cancellable timer, cleared by `stopPlayback`) and then plays `queue.next(true)`, or resets the UI if that's null. Emoji click = `queue.jump(i)` and play. Pause = `player.pause()` + `synth.silence()` and keep the emoji glow; the LCD shows "paused: <title>". Leaving minimized does a full reset (including `pausedAt`); the queue's shuffle/repeat survive within the page view. Phones: the controls sit between the keyboard and the dock pill (raise `--dock` accordingly), and the emoji/LCD offsets follow.
 - [ ] **Step 6: Verify:** `npm test && npm run check && npm run build` pass; the headless browser check covers play→pause→resume continuing (keys keep lighting), next/prev changing the LCD title, repeat one replaying the same title after a piece ends (use the shortest piece), repeat off stopping after the last piece, shuffle toggling `aria-pressed`, Esc mid-song stopping everything, and the 360px layout with controls above the dock and no overlap.
 - [ ] **Step 7: Commit** with `git commit -m "feat(piano): shuffle, repeat and transport controls"`.
+
+### Task 6: Progress bar with seek (spec addendum 2)
+
+**Files:** Create `src/lib/piano/time.ts`, `src/lib/piano/time.test.ts`. Modify `src/lib/piano/scheduler.ts` (+test), `src/components/PianoScene.astro`.
+
+**Interfaces — Produces:**
+```ts
+// time.ts
+export function formatTime(sec: number): string;   // floor, "m:ss"; negatives/NaN → "0:00"
+export function pieceDuration(p: Piece): number;    // lengthBeats * 60 / bpm, seconds
+// scheduler.ts
+position(): number | null;                           // seconds into the playing piece, clamped to its duration; null when idle
+```
+
+- [ ] **Step 1: Failing tests:** `formatTime` (0 → "0:00", 5.9 → "0:05", 62 → "1:02", 600 → "10:00", -3 and NaN → "0:00"); `pieceDuration` (68 beats at 72 bpm → ≈56.67); scheduler `position` (null when idle; ≈1.2 after advancing 1.2s; with fromSec 2 then +0.5s → ≈2.5; clamped to duration after the end but before onEnd).
+- [ ] **Step 2:** Run `npx vitest run src/lib/piano`. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run again. Expected: PASS.
+- [ ] **Step 5: UI:** a `.ps-progress` row (elapsed span · `<input type="range" aria-label="Seek" step="0.1">` · remaining span) between the keyboard and the controls. A 250ms interval runs only while minimized and updates the value/labels/fill (`--p` percentage) from `player.position()`, `pausedAt` when paused, or the full duration during the gap. It skips updating while the user is dragging (`input` sets `dragging`, `change`/pointerup clears it and seeks). Seek: playing → `playIndex(cur, t)`; paused → `pausedAt = t` and update labels. Disabled and showing 0:00 when idle. Phones: grow `--ctlh` to fit the row.
+- [ ] **Step 6: Verify:** suite, check and build pass. The browser check covers labels advancing while playing, frozen when paused, seek while playing (elapsed label jumps and keys keep lighting), seek while paused (resume continues from the new point), idle disabled, and layouts 360x740 / 740x360 / 1280x800 with no overlaps.
+- [ ] **Step 7: Commit** with `git commit -m "feat(piano): progress bar with time played/left and seek"`.

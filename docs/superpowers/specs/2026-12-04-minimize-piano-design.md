@@ -75,3 +75,11 @@ Approved by Hannah after the first build. A row of controls sits below the keybo
 - Clicking an emoji still jumps straight to that piece (and continues from there).
 - Active controls glow pink like the emojis; real buttons with `aria-pressed`/labels.
 - Shuffle and repeat are not persisted between visits.
+
+## Addendum 2 (2026-12-04): progress bar
+Approved by Hannah. Between the keyboard and the controls:
+`0:23 ━━━━━●────── -0:34` — time played (left), time left (right, with a minus), a bar that
+fills pink as the piece plays. Clicking or dragging the bar jumps to that point (playing:
+continues from there; paused: moves the resume point). Paused freezes it; idle shows
+`0:00 / 0:00` dimmed and disabled. Updates about 4× a second, only while minimized. Same spot on
+phones. Keyboard accessible (it's a native range slider labelled "Seek").
