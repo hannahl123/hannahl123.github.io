@@ -613,7 +613,9 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   function resume() {
     const cur = queue.current;
     if (cur === null) return;
-    if (pausedAt === null) advance();
+    // paused in the gap after a piece: Play is an explicit request, so always play something
+    // (after the last piece with repeat off, that's the start of the order again)
+    if (pausedAt === null) playIndex(queue.next(true) ?? queue.next(false)!);
     else playIndex(cur, pausedAt);
   }
 
@@ -666,8 +668,11 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   // Emoji: jump to that piece; clicking the one that's playing pauses it, again resumes it.
   emos.forEach((btn, i) => {
     btn.addEventListener("click", () => {
-      if (queue.current === i && mode === "playing") pause();
-      else if (queue.current === i && mode === "paused") resume();
+      // In the gap after a piece ends (or paused there) there's nothing to pause/resume:
+      // clicking its emoji again means "play it again".
+      const midPiece = player.playing !== null;
+      if (queue.current === i && mode === "playing" && midPiece) pause();
+      else if (queue.current === i && mode === "paused" && pausedAt !== null) resume();
       else playIndex(i);
     });
   });
