@@ -17,6 +17,15 @@ const SPOTS: Record<string, [number, number]> = {
   tea: [13, 78],
   walk: [87, 76],
 };
+// small line icons (currentColor) so the controls match the theme on every platform
+const ICONS = {
+  shuffle: "M3 7h3c4 0 6 10 10 10h3M3 17h3c1.6 0 2.8-1.5 3.9-3.3M13.1 9.3C14.2 7.5 15.4 7 16 7h3M17 4l3 3-3 3M17 14l3 3-3 3",
+  prev: "M6 5v14M19 5L9 12l10 7z",
+  play: "M8 5l11 7-11 7z",
+  pause: "M8 5v14M16 5v14",
+  next: "M18 5v14M5 5l10 7-10 7z",
+  repeat: "M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3",
+};
 const r = rng(3);
 const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d: r() * 4 }));
 ---
@@ -37,6 +46,25 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
         </div>
       ))
     }
+    <div class="ps-controls" role="group" aria-label="Playback">
+      <button type="button" class="ps-ctl" data-ctl="shuffle" aria-pressed="false" aria-label="Shuffle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.shuffle} /></svg>
+      </button>
+      <button type="button" class="ps-ctl" data-ctl="prev" aria-label="Previous">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.prev} /></svg>
+      </button>
+      <button type="button" class="ps-ctl ps-play" data-ctl="play" aria-label="Play">
+        <svg viewBox="0 0 24 24" aria-hidden="true" data-icon="play"><path d={ICONS.play} /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" data-icon="pause"><path d={ICONS.pause} /></svg>
+      </button>
+      <button type="button" class="ps-ctl" data-ctl="next" aria-label="Next">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.next} /></svg>
+      </button>
+      <button type="button" class="ps-ctl" data-ctl="repeat" aria-pressed="false" aria-label="Repeat: off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.repeat} /></svg>
+        <span class="ps-badge" aria-hidden="true">1</span>
+      </button>
+    </div>
   </div>
 
   <div class="ps-emojis">
@@ -159,6 +187,90 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     inset: 0;
     pointer-events: none;
   }
+  .ps-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .ps-ctl {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--color-card-border);
+    background: var(--color-card);
+    color: var(--color-muted);
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .ps-ctl svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ps-ctl:hover {
+    color: var(--color-pink);
+    border-color: var(--color-pink);
+  }
+  .ps-ctl:focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 2px;
+  }
+  .ps-ctl[aria-pressed="true"] {
+    color: var(--color-pink);
+    border-color: var(--color-pink);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color-pink) 35%, transparent);
+  }
+  .ps-play {
+    width: 48px;
+    height: 48px;
+    background: var(--color-pink);
+    border-color: var(--color-pink);
+    color: var(--color-on-pink);
+  }
+  .ps-play:hover {
+    color: var(--color-on-pink);
+    filter: brightness(1.1);
+  }
+  .ps-play svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  .ps-play [data-icon="pause"],
+  .ps-play.is-playing [data-icon="play"] {
+    display: none;
+  }
+  .ps-play.is-playing [data-icon="pause"] {
+    display: block;
+  }
+  .ps-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    background: var(--color-pink);
+    color: var(--color-on-pink);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 15px;
+    display: none;
+  }
+  .ps-ctl[data-repeat="one"] .ps-badge {
+    display: block;
+  }
   .ps-emo {
     position: absolute;
     width: 68px;
@@ -262,6 +374,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
       --ww: calc((100vw - 2 * var(--pad) - 2px - 14 * var(--gap)) / 15);
       --bw: calc(var(--ww) * 0.62);
       --emo: 56px;
+      --ctlh: 60px; /* controls row (48px) + gap */
     }
     #piano-scene [data-keyboard="desktop"] {
       display: none;
@@ -271,6 +384,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     }
     .ps-center {
       justify-content: flex-end;
+      gap: 12px;
       padding-bottom: var(--dock);
     }
     .ps-keys {
@@ -284,7 +398,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
       height: 88px;
     }
     .ps-emojis {
-      inset: auto 0 calc(var(--dock) + var(--kbh) + 28px) 0;
+      inset: auto 0 calc(var(--dock) + var(--ctlh) + var(--kbh) + 28px) 0;
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -305,7 +419,31 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
       left: 0;
       right: 0;
       text-align: center;
-      bottom: calc(var(--dock) + var(--kbh) + 28px + var(--emo) + 32px);
+      bottom: calc(var(--dock) + var(--ctlh) + var(--kbh) + 28px + var(--emo) + 32px);
+    }
+  }
+  /* short landscape screens: shorter keys and emojis so everything fits */
+  @media (max-height: 480px) {
+    #piano-scene {
+      --kbh: calc(96px + 2 * var(--pad) + 2px);
+      --emo: 44px;
+      --dock: 72px;
+    }
+    #piano-scene .ps-w {
+      height: 96px;
+    }
+    #piano-scene .ps-b {
+      height: 60px;
+    }
+    #piano-scene .ps-emo {
+      font-size: 26px;
+    }
+    #piano-scene .ps-lcd {
+      bottom: auto;
+      top: 4px; /* no room above the emoji row, so pin it to the top edge */
+    }
+    #piano-scene .ps-emojis {
+      bottom: calc(var(--dock) + var(--ctlh) + var(--kbh) + 18px);
     }
   }
 
@@ -348,12 +486,15 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
 <script>
   import { PIECES } from "../lib/piano/songs";
   import { createPlayer } from "../lib/piano/scheduler";
+  import { createQueue } from "../lib/piano/queue";
   import { createSynth } from "../lib/piano/synth";
   import { foldIntoRange } from "../lib/piano/keyboard";
 
   const scene = document.getElementById("piano-scene")!;
   const lcd = scene.querySelector<HTMLElement>("[data-lcd]")!;
   const emos = [...scene.querySelectorAll<HTMLButtonElement>(".ps-emo")];
+  const ctl = (name: string) => scene.querySelector<HTMLButtonElement>(`[data-ctl="${name}"]`)!;
+  const GAP_MS = 1500; // let the last chord ring out before the next piece
   const IDLE = "click a floating emoji ✦";
   const COLORS = ["--color-pink", "--color-mint", "--color-butter", "--color-peri"];
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -364,6 +505,10 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   const pending = new Set<number>(); // key-light timeouts for notes already handed to the synth
   let running = false;
   let driftTimer = 0;
+  const queue = createQueue(PIECES.length);
+  let mode: "idle" | "playing" | "paused" = "idle";
+  let pausedAt: number | null = null; // seconds into the current piece; null = at its end
+  let advanceTimer = 0;
 
   const player = createPlayer(
     {
@@ -409,18 +554,74 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     window.setTimeout(() => n.remove(), 2200);
   }
 
-  function resetUI() {
-    emos.forEach((b) => b.setAttribute("aria-pressed", "false"));
-    lcd.textContent = IDLE;
-    lcd.classList.add("idle");
+  function render() {
+    const cur = queue.current;
+    const piece = cur === null ? null : PIECES[cur];
+    emos.forEach((b, i) => b.setAttribute("aria-pressed", String(mode !== "idle" && i === cur)));
+    lcd.textContent =
+      mode === "playing" && piece ? `♪ now playing: ${piece.title}` : mode === "paused" && piece ? `paused: ${piece.title}` : IDLE;
+    lcd.classList.toggle("idle", mode === "idle");
+    const play = ctl("play");
+    play.classList.toggle("is-playing", mode === "playing");
+    play.setAttribute("aria-label", mode === "playing" ? "Pause" : "Play");
+    ctl("shuffle").setAttribute("aria-pressed", String(queue.shuffle));
+    const rep = ctl("repeat");
+    rep.dataset.repeat = queue.repeat;
+    rep.setAttribute("aria-pressed", String(queue.repeat !== "off"));
+    rep.setAttribute("aria-label", `Repeat: ${queue.repeat}`);
   }
 
-  function stopPlayback() {
+  /** Silence everything in flight (notes, key lights, the gap before the next piece). */
+  function clearPlayback() {
     player.stop();
     synth.silence();
     pending.forEach((id) => window.clearTimeout(id));
     pending.clear();
-    resetUI();
+    window.clearTimeout(advanceTimer);
+  }
+
+  function playIndex(i: number, fromSec = 0) {
+    clearPlayback();
+    queue.jump(i);
+    pausedAt = null;
+    mode = "playing";
+    void synth.resume();
+    player.play(PIECES[i], onPieceEnd, fromSec);
+    render();
+  }
+
+  function advance() {
+    const n = queue.next(true);
+    if (n === null) {
+      mode = "idle";
+      render();
+    } else playIndex(n);
+  }
+
+  function onPieceEnd() {
+    advanceTimer = window.setTimeout(advance, GAP_MS);
+  }
+
+  function pause() {
+    if (mode !== "playing") return;
+    pausedAt = player.pause(); // null when paused in the gap between pieces
+    clearPlayback();
+    mode = "paused";
+    render();
+  }
+
+  function resume() {
+    const cur = queue.current;
+    if (cur === null) return;
+    if (pausedAt === null) advance();
+    else playIndex(cur, pausedAt);
+  }
+
+  function stopPlayback() {
+    clearPlayback();
+    mode = "idle";
+    pausedAt = null;
+    render();
   }
 
   function drift() {
@@ -449,7 +650,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     if (running) return;
     running = true;
     scene.hidden = false;
-    resetUI();
+    render();
     driftLoop();
   }
 
@@ -462,19 +663,29 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     scene.hidden = true;
   }
 
-  emos.forEach((btn) => {
+  // Emoji: jump to that piece; clicking the one that's playing pauses it, again resumes it.
+  emos.forEach((btn, i) => {
     btn.addEventListener("click", () => {
-      const piece = PIECES.find((p) => p.id === btn.dataset.piece);
-      if (!piece) return;
-      const wasPlaying = player.playing?.id === piece.id;
-      stopPlayback();
-      if (wasPlaying) return;
-      void synth.resume();
-      btn.setAttribute("aria-pressed", "true");
-      lcd.textContent = `♪ now playing: ${piece.title}`;
-      lcd.classList.remove("idle");
-      player.play(piece, resetUI);
+      if (queue.current === i && mode === "playing") pause();
+      else if (queue.current === i && mode === "paused") resume();
+      else playIndex(i);
     });
+  });
+
+  ctl("play").addEventListener("click", () => {
+    if (mode === "playing") pause();
+    else if (mode === "paused") resume();
+    else playIndex(queue.next(false)!);
+  });
+  ctl("next").addEventListener("click", () => playIndex(queue.next(false)!));
+  ctl("prev").addEventListener("click", () => playIndex(queue.prev()));
+  ctl("shuffle").addEventListener("click", () => {
+    queue.setShuffle(!queue.shuffle);
+    render();
+  });
+  ctl("repeat").addEventListener("click", () => {
+    queue.cycleRepeat();
+    render();
   });
 
   // Hand-played keys sound on press. A touch press doesn't count as a user gesture for

@@ -19,6 +19,7 @@ export function createPlayer(clock: Clock, onNote: (e: NoteEvent, delaySec: numb
   let playing: Piece | null = null;
   let token = 0;
   let timer: unknown = null;
+  let startedAt = 0;
 
   function stop() {
     token++;
@@ -27,12 +28,22 @@ export function createPlayer(clock: Clock, onNote: (e: NoteEvent, delaySec: numb
     timer = null;
   }
 
-  function play(piece: Piece, onEnd?: () => void) {
+  /** Seconds into the current piece, stopping it; null when nothing is playing. */
+  function pause(): number | null {
+    if (!playing) return null;
+    const elapsed = clock.now() - startedAt;
+    stop();
+    return elapsed;
+  }
+
+  function play(piece: Piece, onEnd?: () => void, fromSec = 0) {
     stop();
     const my = token;
     const spb = 60 / piece.bpm;
-    const start = clock.now();
+    const start = clock.now() - fromSec;
+    startedAt = start;
     let i = 0;
+    while (i < piece.events.length && piece.events[i].beat * spb < fromSec) i++; // resume: skip what already played
     playing = piece;
 
     const tick = () => {
@@ -57,6 +68,7 @@ export function createPlayer(clock: Clock, onNote: (e: NoteEvent, delaySec: numb
 
   return {
     play,
+    pause,
     stop,
     get playing() {
       return playing;

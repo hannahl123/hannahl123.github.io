@@ -55,9 +55,9 @@ function setup() {
   const sent: { piece: string; e: NoteEvent; delay: number }[] = [];
   let current = "";
   const player = createPlayer(c.clock, (e, delay) => sent.push({ piece: current, e, delay }));
-  const play = (p: Piece, onEnd?: () => void) => {
+  const play = (p: Piece, onEnd?: () => void, fromSec?: number) => {
     current = p.id;
-    player.play(p, onEnd);
+    player.play(p, onEnd, fromSec);
   };
   return { ...c, sent, player, play };
 }
@@ -116,6 +116,43 @@ describe("createPlayer", () => {
     expect(s.sent.length).toBe(n);
     expect(ended).toBe(0);
     expect(s.player.playing).toBeNull();
+  });
+
+  it("resumes from offset", () => {
+    const s = setup();
+    s.play(piece("a", [0, 1, 1.5, 2, 3]), undefined, 1.5);
+    s.advance(10);
+    expect(s.sent.map((x) => x.e.beat)).toEqual([1.5, 2, 3]);
+    expect(s.sent[0].delay).toBeCloseTo(0);
+  });
+
+  it("pause returns elapsed and silences", () => {
+    const s = setup();
+    let ended = 0;
+    s.play(piece("a", [0, 1, 2, 3]), () => ended++);
+    s.advance(1.2);
+    expect(s.player.pause()).toBeCloseTo(1.2);
+    const n = s.sent.length;
+    s.advance(10);
+    expect(s.sent.length).toBe(n);
+    expect(ended).toBe(0);
+    expect(s.player.playing).toBeNull();
+  });
+
+  it("pause then resume continues where it left off", () => {
+    const s = setup();
+    const p = piece("a", [0, 1, 2, 3]);
+    s.play(p);
+    s.advance(1.2);
+    const at = s.player.pause()!;
+    s.advance(5);
+    s.play(p, undefined, at);
+    s.advance(10);
+    expect(s.sent.map((x) => x.e.beat)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("pause when idle returns null", () => {
+    expect(setup().player.pause()).toBeNull();
   });
 
   it("drops stale events after a stall", () => {
