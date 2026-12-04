@@ -5,7 +5,11 @@
 import { PIECES, rng } from "../lib/piano/songs";
 import { keyLayout } from "../lib/piano/keyboard";
 
-const keyboards = [{ id: "desktop", lo: 41, hi: 84 }].map((k) => ({ ...k, keys: keyLayout(k.lo, k.hi) }));
+// Desktop gets F2–C6; phones get a shorter C3–C5 board that spans the screen width.
+const keyboards = [
+  { id: "desktop", lo: 41, hi: 84 },
+  { id: "phone", lo: 48, hi: 72 },
+].map((k) => ({ ...k, keys: keyLayout(k.lo, k.hi) }));
 const SPOTS: Record<string, [number, number]> = {
   starry: [14, 20],
   rainy: [86, 22],
@@ -244,6 +248,87 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     opacity: 0;
     animation: ps-drift linear forwards;
   }
+  #piano-scene [data-keyboard="phone"] {
+    display: none;
+  }
+
+  /* Phones: keyboard spans the full width at the bottom (above the dock pill), the emojis sit
+     in a row above it, and the "now playing" line above them. */
+  @media (max-width: 640px) {
+    #piano-scene {
+      --pad: 6px;
+      --dock: 84px; /* dock pill (bottom-6 + its height) plus breathing room */
+      --kbh: calc(140px + 2 * var(--pad) + 2px);
+      --ww: calc((100vw - 2 * var(--pad) - 2px - 14 * var(--gap)) / 15);
+      --bw: calc(var(--ww) * 0.62);
+      --emo: 56px;
+    }
+    #piano-scene [data-keyboard="desktop"] {
+      display: none;
+    }
+    #piano-scene [data-keyboard="phone"] {
+      display: flex;
+    }
+    .ps-center {
+      justify-content: flex-end;
+      padding-bottom: var(--dock);
+    }
+    .ps-keys {
+      width: 100%;
+      border-radius: 12px;
+    }
+    .ps-w {
+      height: 140px;
+    }
+    .ps-b {
+      height: 88px;
+    }
+    .ps-emojis {
+      inset: auto 0 calc(var(--dock) + var(--kbh) + 28px) 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 8px;
+    }
+    .ps-emo {
+      position: relative;
+      left: auto !important;
+      top: auto !important;
+      margin: 0;
+      width: var(--emo);
+      height: var(--emo);
+      font-size: 32px;
+    }
+    .ps-lcd {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+      bottom: calc(var(--dock) + var(--kbh) + 28px + var(--emo) + 32px);
+    }
+  }
+
+  /* Light theme: white keys need an outline to show up on the pale background. */
+  html[data-theme="light"] .ps-w:not(.on) {
+    background: var(--color-card);
+    box-shadow: inset 0 0 0 1px var(--color-card-border);
+  }
+  html[data-theme="light"] .ps-b:not(.on) {
+    background: var(--color-text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ps-emo,
+    .ps-stars i {
+      animation: none;
+    }
+    .ps-drift,
+    .ps-note {
+      display: none;
+    }
+  }
+
   @keyframes ps-drift {
     0% {
       opacity: 0;
@@ -274,6 +359,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
   const color = () => `var(${pick(COLORS)})`;
 
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const synth = createSynth();
   const pending = new Set<number>(); // key-light timeouts for notes already handed to the synth
   let running = false;
@@ -308,7 +394,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     key.classList.toggle("lh", lh);
     key.classList.add("on");
     window.setTimeout(() => key.classList.remove("on"), 260);
-    if (!lh) floatNote(key);
+    if (!lh && !reducedMotion()) floatNote(key);
   }
 
   function floatNote(key: HTMLElement) {
@@ -354,7 +440,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   }
 
   function driftLoop() {
-    if (!running) return;
+    if (!running || reducedMotion()) return;
     drift();
     driftTimer = window.setTimeout(driftLoop, player.playing ? 350 : 1100);
   }
