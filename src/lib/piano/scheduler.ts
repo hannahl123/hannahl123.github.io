@@ -28,6 +28,12 @@ export function createPlayer(clock: Clock, onNote: (e: NoteEvent, delaySec: numb
     timer = null;
   }
 
+  /** Seconds into the playing piece (clamped to its length); null when nothing is playing. */
+  function position(): number | null {
+    if (!playing) return null;
+    return Math.min(clock.now() - startedAt, (playing.lengthBeats * 60) / playing.bpm);
+  }
+
   /** Seconds into the current piece, stopping it; null when nothing is playing. */
   function pause(): number | null {
     if (!playing) return null;
@@ -69,6 +75,7 @@ export function createPlayer(clock: Clock, onNote: (e: NoteEvent, delaySec: numb
   return {
     play,
     pause,
+    position,
     stop,
     get playing() {
       return playing;

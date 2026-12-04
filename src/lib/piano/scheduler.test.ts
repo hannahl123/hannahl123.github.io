@@ -155,6 +155,24 @@ describe("createPlayer", () => {
     expect(setup().player.pause()).toBeNull();
   });
 
+  it("position is null when idle", () => {
+    expect(setup().player.position()).toBeNull();
+  });
+
+  it("position tracks elapsed time", () => {
+    const s = setup();
+    s.play(piece("a", [0, 1, 2, 3]));
+    s.advance(1.2);
+    expect(s.player.position()).toBeCloseTo(1.2);
+  });
+
+  it("position counts from the resume offset", () => {
+    const s = setup();
+    s.play(piece("a", [0, 1, 2, 3]), undefined, 2);
+    s.advance(0.5);
+    expect(s.player.position()).toBeCloseTo(2.5);
+  });
+
   it("drops stale events after a stall", () => {
     const s = setup();
     s.play(piece("a", [0, 1, 2, 3, 4, 5, 5.1, 6, 7]));

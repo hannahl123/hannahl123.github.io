@@ -46,6 +46,14 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
         </div>
       ))
     }
+    <div class="ps-progress idle">
+      <span class="ps-time" data-elapsed>0:00</span>
+      <div class="ps-track">
+        <input type="range" class="ps-seek" data-seek min="0" max="1" step="0.1" value="0" aria-label="Seek" disabled />
+        <span class="ps-cat" aria-hidden="true">🐱</span>
+      </div>
+      <span class="ps-time ps-time-left" data-remaining>0:00</span>
+    </div>
     <div class="ps-controls" role="group" aria-label="Playback">
       <button type="button" class="ps-ctl" data-ctl="shuffle" aria-pressed="false" aria-label="Shuffle">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.shuffle} /></svg>
@@ -186,6 +194,97 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     position: absolute;
     inset: 0;
     pointer-events: none;
+  }
+  .ps-progress {
+    --p: 0%; /* played, as a percentage (track fill) */
+    --f: 0; /* played, as a fraction (cat position) */
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(420px, 92%);
+    pointer-events: auto;
+    font-size: 11px;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ps-time {
+    min-width: 3.4em;
+  }
+  .ps-time-left {
+    text-align: right;
+  }
+  .ps-track {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+  }
+  .ps-seek {
+    width: 100%;
+    height: 16px; /* comfy hit area; the visible track is drawn below */
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+  }
+  .ps-seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--color-pink) var(--p), var(--color-card-border) var(--p));
+  }
+  .ps-seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--color-pink) var(--p), var(--color-card-border) var(--p));
+  }
+  /* The real thumb is invisible (still draggable / keyboard-focusable); the cat sits on top. */
+  .ps-seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    background: transparent;
+    border: none;
+  }
+  .ps-seek::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: transparent;
+    border: none;
+  }
+  .ps-cat {
+    position: absolute;
+    top: 50%;
+    left: calc(10px + (100% - 20px) * var(--f)); /* follows the thumb's centre */
+    transform: translate(-50%, -58%);
+    font-size: 18px;
+    line-height: 1;
+    pointer-events: none;
+    transition: left 0.25s linear;
+    filter: drop-shadow(0 2px 3px #0006);
+  }
+  .ps-progress.playing .ps-cat {
+    animation: ps-waddle 0.6s ease-in-out infinite;
+  }
+  @keyframes ps-waddle {
+    0%,
+    100% {
+      transform: translate(-50%, -58%) rotate(-8deg);
+    }
+    50% {
+      transform: translate(-50%, -70%) rotate(8deg);
+    }
+  }
+  .ps-seek:focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  .ps-progress.idle {
+    opacity: 0.5;
+  }
+  .ps-seek:disabled {
+    cursor: default;
   }
   .ps-controls {
     display: flex;
@@ -374,7 +473,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
       --ww: calc((100vw - 2 * var(--pad) - 2px - 14 * var(--gap)) / 15);
       --bw: calc(var(--ww) * 0.62);
       --emo: 56px;
-      --ctlh: 60px; /* controls row (48px) + gap */
+      --ctlh: 92px; /* progress row (20px) + controls row (48px) + gaps */
     }
     #piano-scene [data-keyboard="desktop"] {
       display: none;
@@ -425,15 +524,15 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   /* short landscape screens: shorter keys and emojis so everything fits */
   @media (max-height: 480px) {
     #piano-scene {
-      --kbh: calc(96px + 2 * var(--pad) + 2px);
+      --kbh: calc(80px + 2 * var(--pad) + 2px);
       --emo: 44px;
       --dock: 72px;
     }
     #piano-scene .ps-w {
-      height: 96px;
+      height: 80px;
     }
     #piano-scene .ps-b {
-      height: 60px;
+      height: 50px;
     }
     #piano-scene .ps-emo {
       font-size: 26px;
@@ -458,8 +557,12 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
 
   @media (prefers-reduced-motion: reduce) {
     .ps-emo,
-    .ps-stars i {
+    .ps-stars i,
+    .ps-progress.playing .ps-cat {
       animation: none;
+    }
+    .ps-cat {
+      transition: none;
     }
     .ps-drift,
     .ps-note {
@@ -487,6 +590,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   import { PIECES } from "../lib/piano/songs";
   import { createPlayer } from "../lib/piano/scheduler";
   import { createQueue } from "../lib/piano/queue";
+  import { formatTime, pieceDuration } from "../lib/piano/time";
   import { createSynth } from "../lib/piano/synth";
   import { foldIntoRange } from "../lib/piano/keyboard";
 
@@ -495,6 +599,10 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   const emos = [...scene.querySelectorAll<HTMLButtonElement>(".ps-emo")];
   const ctl = (name: string) => scene.querySelector<HTMLButtonElement>(`[data-ctl="${name}"]`)!;
   const GAP_MS = 1500; // let the last chord ring out before the next piece
+  const progress = scene.querySelector<HTMLElement>(".ps-progress")!;
+  const seek = scene.querySelector<HTMLInputElement>("[data-seek]")!;
+  const elapsedEl = scene.querySelector<HTMLElement>("[data-elapsed]")!;
+  const remainingEl = scene.querySelector<HTMLElement>("[data-remaining]")!;
   const IDLE = "click a floating emoji ✦";
   const COLORS = ["--color-pink", "--color-mint", "--color-butter", "--color-peri"];
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -509,6 +617,8 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   let mode: "idle" | "playing" | "paused" = "idle";
   let pausedAt: number | null = null; // seconds into the current piece; null = at its end
   let advanceTimer = 0;
+  let progressTimer = 0;
+  let dragging = false; // while the seek bar is being dragged, don't fight the user
 
   const player = createPlayer(
     {
@@ -569,6 +679,55 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     rep.dataset.repeat = queue.repeat;
     rep.setAttribute("aria-pressed", String(queue.repeat !== "off"));
     rep.setAttribute("aria-label", `Repeat: ${queue.repeat}`);
+    updateProgress();
+  }
+
+  /** Where we are in the current piece: live while playing, frozen while paused, full during
+   *  the gap after a piece; null when idle. */
+  function position(): { pos: number; dur: number } | null {
+    const cur = queue.current;
+    if (mode === "idle" || cur === null) return null;
+    const dur = pieceDuration(PIECES[cur]);
+    const pos = mode === "paused" ? (pausedAt ?? dur) : (player.position() ?? dur);
+    return { pos, dur };
+  }
+
+  function showTimes(pos: number, dur: number) {
+    elapsedEl.textContent = formatTime(pos);
+    remainingEl.textContent = `-${formatTime(dur - pos)}`;
+    const f = dur ? Math.min(1, Math.max(0, pos / dur)) : 0;
+    progress.style.setProperty("--p", `${f * 100}%`);
+    progress.style.setProperty("--f", String(f));
+    seek.setAttribute("aria-valuetext", `${formatTime(pos)} of ${formatTime(dur)}`);
+  }
+
+  function updateProgress() {
+    if (dragging) return;
+    const p = position();
+    progress.classList.toggle("idle", !p);
+    progress.classList.toggle("playing", mode === "playing" && player.playing !== null);
+    seek.disabled = !p;
+    if (!p) {
+      seek.max = "1";
+      seek.value = "0";
+      elapsedEl.textContent = remainingEl.textContent = "0:00";
+      progress.style.setProperty("--p", "0%");
+      progress.style.setProperty("--f", "0");
+      seek.removeAttribute("aria-valuetext");
+      return;
+    }
+    seek.max = String(p.dur);
+    seek.value = String(p.pos);
+    showTimes(p.pos, p.dur);
+  }
+
+  function seekTo(t: number) {
+    const cur = queue.current;
+    if (cur === null || mode === "idle") return;
+    if (mode === "paused") {
+      pausedAt = t;
+      updateProgress();
+    } else playIndex(cur, t);
   }
 
   /** Silence everything in flight (notes, key lights, the gap before the next piece). */
@@ -653,6 +812,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     running = true;
     scene.hidden = false;
     render();
+    progressTimer = window.setInterval(updateProgress, 250);
     driftLoop();
   }
 
@@ -660,6 +820,8 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     if (!running) return;
     running = false;
     window.clearTimeout(driftTimer);
+    window.clearInterval(progressTimer);
+    dragging = false;
     stopPlayback();
     scene.querySelectorAll(".ps-drift, .ps-note").forEach((n) => n.remove());
     scene.hidden = true;
@@ -682,6 +844,19 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     else if (mode === "paused") resume();
     else playIndex(queue.next(false)!);
   });
+  // Seek bar: dragging previews the time; letting go (or a click / arrow key) jumps there.
+  seek.addEventListener("input", () => {
+    const p = position();
+    if (!p) return;
+    dragging = true;
+    showTimes(Number(seek.value), p.dur);
+  });
+  seek.addEventListener("change", () => {
+    dragging = false;
+    seekTo(Number(seek.value));
+  });
+  for (const ev of ["pointerup", "pointercancel", "blur"]) seek.addEventListener(ev, () => (dragging = false));
+
   ctl("next").addEventListener("click", () => playIndex(queue.next(false)!));
   ctl("prev").addEventListener("click", () => playIndex(queue.prev()));
   ctl("shuffle").addEventListener("click", () => {
