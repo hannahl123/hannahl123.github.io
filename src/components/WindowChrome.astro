@@ -1,12 +1,16 @@
 ---
 // Playful window controls: yellow minimizes the page into a dock pill, red "closes" it
 // into a goodbye screen. Both are one click to undo, and a reload always starts open.
+// While minimized, the piano scene fills the screen behind the dock pill.
+import PianoScene from "./PianoScene.astro";
 ---
 
 <button type="button" id="dock" aria-label="Restore window" hidden
   class="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-card-border bg-card px-5 py-2 text-sm text-text shadow-lg transition hover:border-pink hover:text-pink focus-visible:outline-2 focus-visible:outline-pink">
   <span class="text-pink">✿</span> hannah.sh
 </button>
+
+<PianoScene />
 
 <section id="goodbye" aria-label="Session closed" hidden
   class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg px-6 text-center">
@@ -41,6 +45,7 @@
     win.inert = state !== "open";
     dock.hidden = state !== "minimized";
     goodbye.hidden = state !== "closed";
+    document.dispatchEvent(new CustomEvent("windowstate", { detail: state }));
   }
 
   function set(state: WindowState) {

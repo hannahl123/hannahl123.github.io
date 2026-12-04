@@ -1,0 +1,407 @@
+---
+// Shown only while the window is minimized: a piano with floating emoji buttons. Each emoji
+// makes the piano play its piece by itself. Starts/stops on the "windowstate" event from
+// WindowChrome, so nothing runs (timers, audio) unless minimized.
+import { PIECES, rng } from "../lib/piano/songs";
+import { keyLayout } from "../lib/piano/keyboard";
+
+const keyboards = [{ id: "desktop", lo: 41, hi: 84 }].map((k) => ({ ...k, keys: keyLayout(k.lo, k.hi) }));
+const SPOTS: Record<string, [number, number]> = {
+  starry: [14, 20],
+  rainy: [86, 22],
+  gymnopedie: [50, 11],
+  tea: [13, 78],
+  walk: [87, 76],
+};
+const r = rng(3);
+const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d: r() * 4 }));
+---
+
+<section id="piano-scene" hidden aria-label="Piano: pick an emoji to play a song">
+  <div class="ps-stars" aria-hidden="true">
+    {stars.map((s) => <i style={`left:${s.x}%;top:${s.y}%;animation-delay:${s.d}s`} />)}
+  </div>
+
+  <div class="ps-center">
+    <p class="ps-lcd" data-lcd aria-live="polite">click a floating emoji ✦</p>
+    {
+      keyboards.map((kb) => (
+        <div class="ps-keys" data-keyboard={kb.id} data-lo={kb.lo} data-hi={kb.hi} aria-hidden="true">
+          {kb.keys.map((k) => (
+            <div class={k.black ? "ps-b" : "ps-w"} data-midi={k.midi} style={k.black ? `--i:${k.whiteIndex}` : undefined} />
+          ))}
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="ps-emojis">
+    {
+      PIECES.map((p, i) => (
+        <button
+          type="button"
+          class="ps-emo"
+          data-piece={p.id}
+          aria-pressed="false"
+          aria-label={`Play ${p.title}`}
+          style={`left:${SPOTS[p.id][0]}%;top:${SPOTS[p.id][1]}%;--d:${4.5 + i * 0.7}s;--dl:${-i * 1.3}s`}
+        >
+          <span aria-hidden="true">{p.emoji}</span>
+          <span class="ps-tip" aria-hidden="true">{p.title}</span>
+        </button>
+      ))
+    }
+  </div>
+</section>
+
+<style is:global>
+  #piano-scene {
+    position: fixed;
+    inset: 0;
+    z-index: 40; /* under the dock pill (z-50) so it stays clickable */
+    overflow: hidden;
+    background: var(--color-bg);
+    --ww: 22px; /* white key width */
+    --bw: 14px; /* black key width */
+    --gap: 2px;
+    --pad: 10px;
+  }
+  #piano-scene[hidden] {
+    display: none;
+  }
+  .ps-stars {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ps-stars i {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: var(--color-text);
+    opacity: 0.15;
+    animation: ps-twinkle 4s ease-in-out infinite;
+  }
+  @keyframes ps-twinkle {
+    50% {
+      opacity: 0.6;
+    }
+  }
+  .ps-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    pointer-events: none;
+  }
+  .ps-lcd {
+    font-size: 12px;
+    color: var(--color-mint);
+    min-height: 16px;
+  }
+  .ps-lcd.idle {
+    color: var(--color-muted);
+  }
+  .ps-keys {
+    position: relative;
+    display: flex;
+    gap: var(--gap);
+    padding: var(--pad);
+    background: var(--color-chrome);
+    border: 1px solid var(--color-card-border);
+    border-radius: 12px;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  .ps-w {
+    width: var(--ww);
+    height: 112px;
+    background: #f3efff;
+    border-radius: 0 0 5px 5px;
+    transition:
+      background 0.15s,
+      transform 0.15s;
+    cursor: pointer;
+  }
+  .ps-b {
+    position: absolute;
+    top: var(--pad);
+    left: calc(var(--pad) + (var(--i) + 1) * (var(--ww) + var(--gap)) - var(--bw) / 2 - var(--gap) / 2);
+    width: var(--bw);
+    height: 68px;
+    background: #2a2545;
+    border-radius: 0 0 4px 4px;
+    z-index: 2;
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .ps-w.on {
+    background: var(--color-pink);
+    transform: translateY(2px);
+  }
+  .ps-w.on.lh,
+  .ps-b.on {
+    background: var(--color-peri);
+  }
+  .ps-b.on:not(.lh) {
+    background: var(--color-pink);
+  }
+  .ps-emojis {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ps-emo {
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    margin: -34px 0 0 -34px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: transparent;
+    font-size: 38px;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 4px 10px #0007);
+    animation: ps-bob var(--d, 5s) ease-in-out infinite;
+    animation-delay: var(--dl, 0s);
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .ps-emo:hover {
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+    border-color: var(--color-card-border);
+  }
+  .ps-emo:focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 2px;
+  }
+  .ps-emo[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--color-pink) 14%, transparent);
+    border-color: var(--color-pink);
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--color-pink) 8%, transparent),
+      0 0 28px color-mix(in srgb, var(--color-pink) 35%, transparent);
+  }
+  .ps-tip {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--color-muted);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .ps-emo:hover .ps-tip,
+  .ps-emo:focus-visible .ps-tip,
+  .ps-emo[aria-pressed="true"] .ps-tip {
+    opacity: 1;
+  }
+  .ps-emo[aria-pressed="true"] .ps-tip {
+    color: var(--color-pink);
+  }
+  @keyframes ps-bob {
+    0%,
+    100% {
+      transform: translate(0, 0) rotate(-4deg);
+    }
+    50% {
+      transform: translate(4px, -12px) rotate(4deg);
+    }
+  }
+  .ps-note {
+    position: absolute;
+    font-size: 17px;
+    pointer-events: none;
+    animation: ps-up 2.2s ease-out forwards;
+  }
+  @keyframes ps-up {
+    from {
+      opacity: 0.9;
+      transform: translateY(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-120px) rotate(16deg);
+    }
+  }
+  .ps-drift {
+    position: absolute;
+    bottom: -30px;
+    pointer-events: none;
+    opacity: 0;
+    animation: ps-drift linear forwards;
+  }
+  @keyframes ps-drift {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0) rotate(0);
+    }
+    10%,
+    90% {
+      opacity: var(--o);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--x), -110vh) rotate(var(--r));
+    }
+  }
+</style>
+
+<script>
+  import { PIECES } from "../lib/piano/songs";
+  import { createPlayer } from "../lib/piano/scheduler";
+  import { createSynth } from "../lib/piano/synth";
+  import { foldIntoRange } from "../lib/piano/keyboard";
+
+  const scene = document.getElementById("piano-scene")!;
+  const lcd = scene.querySelector<HTMLElement>("[data-lcd]")!;
+  const emos = [...scene.querySelectorAll<HTMLButtonElement>(".ps-emo")];
+  const IDLE = "click a floating emoji ✦";
+  const COLORS = ["--color-pink", "--color-mint", "--color-butter", "--color-peri"];
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
+  const color = () => `var(${pick(COLORS)})`;
+
+  const synth = createSynth();
+  const pending = new Set<number>(); // key-light timeouts for notes already handed to the synth
+  let running = false;
+  let driftTimer = 0;
+
+  const player = createPlayer(
+    {
+      now: () => performance.now() / 1000,
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (h) => window.clearTimeout(h as number),
+    },
+    (e, delay) => {
+      synth.tone(e.midi, e.vel, delay);
+      const id = window.setTimeout(() => {
+        pending.delete(id);
+        light(e.midi, e.lh);
+      }, delay * 1000);
+      pending.add(id);
+    },
+  );
+
+  function visibleKeyboard() {
+    return [...scene.querySelectorAll<HTMLElement>("[data-keyboard]")].find((k) => k.getClientRects().length > 0);
+  }
+
+  function light(midi: number, lh: boolean) {
+    const kb = visibleKeyboard();
+    if (!kb) return;
+    const m = foldIntoRange(midi, Number(kb.dataset.lo), Number(kb.dataset.hi));
+    const key = kb.querySelector<HTMLElement>(`[data-midi="${m}"]`);
+    if (!key) return;
+    key.classList.toggle("lh", lh);
+    key.classList.add("on");
+    window.setTimeout(() => key.classList.remove("on"), 260);
+    if (!lh) floatNote(key);
+  }
+
+  function floatNote(key: HTMLElement) {
+    const n = document.createElement("div");
+    n.className = "ps-note";
+    n.textContent = pick(["♪", "♫", "♩", "✦"]);
+    const r = key.getBoundingClientRect();
+    n.style.left = `${r.left}px`;
+    n.style.top = `${r.top - 14}px`;
+    n.style.color = color();
+    scene.appendChild(n);
+    window.setTimeout(() => n.remove(), 2200);
+  }
+
+  function resetUI() {
+    emos.forEach((b) => b.setAttribute("aria-pressed", "false"));
+    lcd.textContent = IDLE;
+    lcd.classList.add("idle");
+  }
+
+  function stopPlayback() {
+    player.stop();
+    synth.silence();
+    pending.forEach((id) => window.clearTimeout(id));
+    pending.clear();
+    resetUI();
+  }
+
+  function drift() {
+    const n = document.createElement("div");
+    n.className = "ps-drift";
+    n.textContent = pick(["♪", "♫", "♩", "♬", "✦"]);
+    n.style.left = `${Math.random() * 100}%`;
+    n.style.fontSize = `${12 + Math.random() * 16}px`;
+    n.style.color = color();
+    n.style.setProperty("--o", (0.15 + Math.random() * 0.3).toFixed(2));
+    n.style.setProperty("--x", `${Math.random() * 120 - 60}px`);
+    n.style.setProperty("--r", `${Math.random() * 60 - 30}deg`);
+    const dur = 9 + Math.random() * 7;
+    n.style.animationDuration = `${dur}s`;
+    scene.appendChild(n);
+    window.setTimeout(() => n.remove(), dur * 1000);
+  }
+
+  function driftLoop() {
+    if (!running) return;
+    drift();
+    driftTimer = window.setTimeout(driftLoop, player.playing ? 350 : 1100);
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    scene.hidden = false;
+    resetUI();
+    driftLoop();
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    window.clearTimeout(driftTimer);
+    stopPlayback();
+    scene.querySelectorAll(".ps-drift, .ps-note").forEach((n) => n.remove());
+    scene.hidden = true;
+  }
+
+  emos.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const piece = PIECES.find((p) => p.id === btn.dataset.piece);
+      if (!piece) return;
+      const wasPlaying = player.playing?.id === piece.id;
+      stopPlayback();
+      if (wasPlaying) return;
+      void synth.resume();
+      btn.setAttribute("aria-pressed", "true");
+      lcd.textContent = `♪ now playing: ${piece.title}`;
+      lcd.classList.remove("idle");
+      player.play(piece, resetUI);
+    });
+  });
+
+  scene.addEventListener("pointerdown", (e) => {
+    const key = (e.target as Element).closest<HTMLElement>("[data-midi]");
+    if (!key) return;
+    const midi = Number(key.dataset.midi);
+    void synth.resume();
+    synth.tone(midi, 0.85, 0);
+    light(midi, false);
+  });
+
+  document.addEventListener("windowstate", (e) => {
+    if ((e as CustomEvent<string>).detail === "minimized") start();
+    else stop();
+  });
+</script>
