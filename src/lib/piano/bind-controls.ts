@@ -1,11 +1,12 @@
 // Wires one copy of <PlayerControls /> (plus any [data-piece] buttons and [data-now] line
 // inside the same root) to the shared music engine. Call once per root; the roots are
-// persisted across page navigation, so they are never re-bound.
+// persisted across page navigation, so they are never re-bound. Returns a refresh function
+// to call when a hidden copy is shown (its times only tick while on screen).
 import type { Music } from "./music";
 import { PIECES } from "./songs";
 import { formatTime } from "./time";
 
-export function bindControls(root: HTMLElement, music: Music, opts: { idleText: string }): void {
+export function bindControls(root: HTMLElement, music: Music, opts: { idleText: string }): () => void {
   const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
   const ctl = (name: string) => $<HTMLButtonElement>(`[data-ctl="${name}"]`);
   const progress = $<HTMLElement>(".ps-progress");
@@ -95,4 +96,5 @@ export function bindControls(root: HTMLElement, music: Music, opts: { idleText: 
     if (root.getClientRects().length) updateProgress();
   }, 250);
   render();
+  return render;
 }

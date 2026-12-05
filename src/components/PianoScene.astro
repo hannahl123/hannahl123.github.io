@@ -384,7 +384,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   import { bindControls } from "../lib/piano/bind-controls";
 
   const scene = document.getElementById("piano-scene")!;
-  bindControls(scene, music, { idleText: "click a floating emoji ✦" });
+  const refreshControls = bindControls(scene, music, { idleText: "click a floating emoji ✦" });
   const COLORS = ["--color-pink", "--color-mint", "--color-butter", "--color-peri"];
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
   const color = () => `var(${pick(COLORS)})`;
@@ -467,6 +467,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     if (running) return;
     running = true;
     scene.hidden = false;
+    refreshControls();
     driftLoop();
   }
 

@@ -5,6 +5,7 @@
 // The dock, piano scene and goodbye screen persist across in-page navigation (with the
 // music), while #window and its top bar are replaced on every page.
 import PianoScene from "./PianoScene.astro";
+import Vinyl from "./player/Vinyl.astro";
 ---
 
 <button type="button" id="dock" aria-label="Restore window" hidden transition:persist="dock"
@@ -13,6 +14,8 @@ import PianoScene from "./PianoScene.astro";
 </button>
 
 <PianoScene />
+
+<Vinyl />
 
 <section id="goodbye" aria-label="Session closed" hidden transition:persist="goodbye"
   class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg px-6 text-center">

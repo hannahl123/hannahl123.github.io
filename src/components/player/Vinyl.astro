@@ -1,0 +1,248 @@
+---
+// A little vinyl record in the bottom-left corner of every page. It spins while music plays;
+// clicking it opens a card with the same player as the piano scene (one shared engine).
+// Persisted across in-page navigation so the music and the card never reset.
+import { PIECES } from "../../lib/piano/songs";
+import PlayerControls from "./PlayerControls.astro";
+---
+
+<div id="vinyl" data-requires-js data-state="idle" transition:persist="vinyl">
+  <div id="vinyl-card" class="vinyl-card" role="region" aria-label="Music player controls" hidden>
+    <p class="vinyl-now idle" data-now aria-live="polite">pick a song ♪</p>
+    <PlayerControls />
+    <div class="vinyl-pieces" role="group" aria-label="Songs">
+      {
+        PIECES.map((p) => (
+          <button type="button" class="vinyl-piece" data-piece={p.id} aria-pressed="false" aria-label={`Play ${p.title}`} title={p.title}>
+            <span aria-hidden="true">{p.emoji}</span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <button type="button" class="vinyl-btn" data-vinyl-btn aria-label="Music player" aria-expanded="false" aria-controls="vinyl-card">
+    <span class="vinyl-disc" aria-hidden="true">
+      <span class="vinyl-label" data-label>♪</span>
+    </span>
+    <svg class="vinyl-arm" viewBox="0 0 20 40" aria-hidden="true">
+      <circle cx="14" cy="5" r="4" />
+      <path d="M14 5 L12 26 L6 34" />
+      <rect x="2" y="31" width="7" height="5" rx="1.5" transform="rotate(30 5.5 33.5)" />
+    </svg>
+  </button>
+</div>
+
+<style is:global>
+  #vinyl {
+    --rec: 64px;
+    --edge: 16px;
+    position: fixed;
+    left: var(--edge);
+    bottom: var(--edge);
+    z-index: 40; /* below the dock pill and goodbye screen (z-50) */
+  }
+  html[data-window="minimized"] #vinyl,
+  html[data-window="closed"] #vinyl {
+    display: none;
+  }
+  .vinyl-btn {
+    position: relative;
+    display: block;
+    width: var(--rec);
+    height: var(--rec);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .vinyl-btn:focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 4px;
+  }
+  .vinyl-disc {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    /* fine grooves on a near-black disc, a soft sheen, and a thin rim */
+    background:
+      radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.18), transparent 45%),
+      repeating-radial-gradient(circle, #15121d 0 1.5px, color-mix(in srgb, var(--color-text) 14%, #15121d) 1.5px 3px);
+    box-shadow:
+      0 0 0 1px var(--color-card-border),
+      0 4px 12px rgb(0 0 0 / 0.3);
+    animation: vinyl-spin 6s linear infinite;
+    animation-play-state: paused;
+    transition: transform 0.2s;
+  }
+  .vinyl-btn:hover .vinyl-disc {
+    transform: scale(1.05);
+  }
+  #vinyl[data-state="playing"] .vinyl-disc {
+    animation-play-state: running;
+  }
+  .vinyl-label {
+    width: 42%;
+    height: 42%;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-pink);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-on-pink) 25%, transparent);
+    color: var(--color-on-pink);
+    font-size: calc(var(--rec) * 0.2);
+    line-height: 1;
+  }
+  @keyframes vinyl-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* Tonearm: lifted off the record unless music is playing. */
+  .vinyl-arm {
+    position: absolute;
+    top: -8%;
+    right: -14%;
+    width: 34%;
+    height: 66%;
+    overflow: visible;
+    transform-origin: 70% 12.5%; /* the pivot circle */
+    transform: rotate(-25deg);
+    transition: transform 0.4s ease;
+    fill: var(--color-muted);
+    stroke: var(--color-muted);
+    pointer-events: none;
+  }
+  .vinyl-arm path {
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .vinyl-arm circle,
+  .vinyl-arm rect {
+    stroke: none;
+  }
+  #vinyl[data-state="playing"] .vinyl-arm {
+    transform: rotate(0deg);
+  }
+
+  .vinyl-card {
+    position: absolute;
+    left: calc(var(--rec) + 12px);
+    bottom: 0;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--color-card-border);
+    border-radius: 1rem;
+    background: var(--color-card);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  }
+  .vinyl-card[hidden] {
+    display: none;
+  }
+  .vinyl-now {
+    margin: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--color-mint);
+  }
+  .vinyl-now.idle {
+    color: var(--color-muted);
+  }
+  .vinyl-card .ps-progress {
+    width: 100%;
+  }
+  .vinyl-pieces {
+    display: flex;
+    gap: 8px;
+  }
+  .vinyl-piece {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--color-card-border);
+    border-radius: 50%;
+    background: var(--color-bg);
+    font-size: 18px;
+    cursor: pointer;
+    transition:
+      border-color 0.2s,
+      transform 0.2s;
+  }
+  .vinyl-piece:hover {
+    border-color: var(--color-pink);
+    transform: translateY(-2px);
+  }
+  .vinyl-piece:focus-visible {
+    outline: 2px solid var(--color-pink);
+    outline-offset: 2px;
+  }
+  .vinyl-piece[aria-pressed="true"] {
+    border-color: var(--color-pink);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-pink) 40%, transparent);
+  }
+  @media (max-width: 640px) {
+    #vinyl {
+      --rec: 48px;
+      --edge: 12px;
+    }
+    .vinyl-card {
+      position: fixed;
+      left: var(--edge);
+      right: var(--edge);
+      bottom: calc(var(--edge) + var(--rec) + 10px);
+      width: auto;
+    }
+  }
+</style>
+
+<script>
+  import { music } from "../../lib/piano/engine";
+  import { bindControls } from "../../lib/piano/bind-controls";
+  import { PIECES } from "../../lib/piano/songs";
+
+  const root = document.getElementById("vinyl")!;
+  const btn = root.querySelector<HTMLButtonElement>("[data-vinyl-btn]")!;
+  const card = document.getElementById("vinyl-card") as HTMLElement;
+  const label = root.querySelector<HTMLElement>("[data-label]")!;
+  const refresh = bindControls(card, music, { idleText: "pick a song ♪" });
+
+  const render = () => {
+    const { mode, current } = music.state;
+    root.dataset.state = mode;
+    label.textContent = mode === "idle" || current === null ? "♪" : PIECES[current].emoji;
+  };
+  music.subscribe(render);
+  render();
+
+  function setOpen(open: boolean, focusRecord = false) {
+    card.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) refresh();
+    if (!open && focusRecord) btn.focus({ preventScroll: true });
+  }
+
+  btn.addEventListener("click", () => setOpen(card.hidden === true));
+  document.addEventListener("pointerdown", (e) => {
+    if (!card.hidden && !root.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !card.hidden) setOpen(false, true);
+  });
+  // Minimized or closed: the record is hidden, so put the card away too.
+  document.addEventListener("windowstate", (e) => {
+    if ((e as CustomEvent<string>).detail !== "open") setOpen(false);
+  });
+</script>
