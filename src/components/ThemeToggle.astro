@@ -5,6 +5,7 @@
 
 <script>
   import { readTheme, writeTheme, type Theme } from "../lib/theme";
+  import { onPage } from "../lib/on-page";
 
   const root = document.documentElement;
   const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -28,7 +29,7 @@
     }
   })();
 
-  document.addEventListener("astro:page-load", () => {
+  onPage(() => {
     apply(readTheme(storage, system.matches));
     button()?.addEventListener("click", () => {
       const next: Theme = root.dataset.theme === "dark" ? "light" : "dark";

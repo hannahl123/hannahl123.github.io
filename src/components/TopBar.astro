@@ -28,6 +28,7 @@ const { showToggle = false } = Astro.props;
 </header>
 
 <script>
+  import { onPage } from "../lib/on-page";
   // The green "window" dot toggles real full screen, like a macOS window. Browsers that
   // can't fullscreen a page (e.g. iPhone Safari) keep it as a plain decorative dot.
   type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void>; webkitFullscreenEnabled?: boolean };
@@ -43,7 +44,7 @@ const { showToggle = false } = Astro.props;
   document.addEventListener("fullscreenchange", sync);
   document.addEventListener("webkitfullscreenchange", sync);
 
-  document.addEventListener("astro:page-load", () => {
+  onPage(() => {
     const btn = button();
     if (btn && !enabled) {
       btn.disabled = true;

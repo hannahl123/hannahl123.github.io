@@ -36,6 +36,7 @@ import Vinyl from "./player/Vinyl.astro";
 
 <script>
   import { navigate } from "astro:transitions/client";
+  import { onPage } from "../lib/on-page";
   type WindowState = "open" | "minimized" | "closed";
 
   const root = document.documentElement;
@@ -91,7 +92,7 @@ import Vinyl from "./player/Vinyl.astro";
   }
 
   // The top bar's buttons are new on every page: enable and bind them each time.
-  document.addEventListener("astro:page-load", () => {
+  onPage(() => {
     for (const name of ["minimize", "close"]) {
       const b = btn(name);
       if (b) b.disabled = false;

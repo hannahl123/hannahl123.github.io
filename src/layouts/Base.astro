@@ -27,7 +27,7 @@ const {
     <meta charset="UTF-8" />
     <script is:inline define:vars={{ modes }}>
       // Runs before first paint: mark JS available and restore the last mode (no flash).
-      // After an in-page navigation the same is redone on astro:after-swap (module script below).
+      // After an in-page navigation the same is redone in src/lib/on-page.ts.
       const root = document.documentElement;
       root.classList.replace("no-js", "js");
       let theme = null;
@@ -73,8 +73,7 @@ const {
       import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
       import { trackResume } from "../lib/analytics";
       import { spawnBubbles } from "../lib/bubbles";
-      import { readTheme } from "../lib/theme";
-      import { readMode } from "../lib/mode";
+      import "../lib/on-page"; // restores <html> theme / mode / js after each page swap
 
       document.addEventListener("click", (e) => {
         if ((e.target as Element | null)?.closest?.('[data-track="resume"]')) trackResume();
@@ -83,19 +82,6 @@ const {
       document.addEventListener("astro:before-swap", (e) => {
         const { viewTransition } = e as TransitionBeforeSwapEvent;
         if (viewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) spawnBubbles(viewTransition.finished);
-      });
-
-      // A page swap replaces every <html> attribute with the new page's defaults: put back
-      // what the inline head script set on first load (js, theme, read/terminal mode).
-      document.addEventListener("astro:after-swap", () => {
-        const root = document.documentElement;
-        root.classList.replace("no-js", "js");
-        let storage: Storage | undefined;
-        try {
-          storage = localStorage;
-        } catch {}
-        root.dataset.theme = readTheme(storage, matchMedia("(prefers-color-scheme: dark)").matches);
-        root.dataset.mode = document.querySelector("[data-mode-btn]") ? readMode() : "read";
       });
     </script>
   </body>

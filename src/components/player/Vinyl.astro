@@ -42,6 +42,19 @@ import PlayerControls from "./PlayerControls.astro";
     bottom: var(--edge);
     z-index: 40; /* below the dock pill and goodbye screen (z-50) */
   }
+  /* Page navigations: the record is its own view-transition layer, shown live, so it
+     stays put instead of fading out and back in with the page. Window minimize/close
+     transitions (data-vt) leave it part of the page so it shrinks/fades with it. */
+  html:not([data-vt]) #vinyl {
+    view-transition-name: vinyl;
+  }
+  ::view-transition-group(vinyl),
+  ::view-transition-new(vinyl) {
+    animation: none;
+  }
+  ::view-transition-old(vinyl) {
+    display: none;
+  }
   html[data-window="minimized"] #vinyl,
   html[data-window="closed"] #vinyl {
     display: none;
@@ -132,8 +145,8 @@ import PlayerControls from "./PlayerControls.astro";
 
   .vinyl-card {
     position: absolute;
-    left: calc(var(--rec) + 12px);
-    bottom: 0;
+    left: 0;
+    bottom: calc(var(--rec) + 12px); /* stacked above the record */
     width: 320px;
     display: flex;
     flex-direction: column;
@@ -274,6 +287,8 @@ import PlayerControls from "./PlayerControls.astro";
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isOpen) setOpen(false, true);
   });
+  // Leaving the page (link, keyboard, back/forward): put the card away.
+  document.addEventListener("astro:before-preparation", () => setOpen(false));
   // Minimized or closed: the record is hidden, so put the card away too.
   document.addEventListener("windowstate", (e) => {
     if ((e as CustomEvent<string>).detail !== "open") setOpen(false);

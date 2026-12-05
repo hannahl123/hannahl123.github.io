@@ -17,9 +17,10 @@ const items = [
 </nav>
 
 <script>
-  // Re-run on every page load (in-page navigations bring a fresh nav and sections).
+  import { onPage } from "../../lib/on-page";
+  // Re-run after every in-page navigation (it brings a fresh nav and sections).
   let observer: IntersectionObserver | undefined;
-  document.addEventListener("astro:page-load", () => {
+  onPage(() => {
     observer?.disconnect();
     const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-section-index] a")].filter((a) => a.hash);
     const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
