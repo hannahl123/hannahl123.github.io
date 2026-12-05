@@ -14,23 +14,27 @@
   import { track } from "../lib/analytics";
 
   const root = document.documentElement;
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-mode-btn]")];
 
-  const sync = () => {
-    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.modeBtn === root.dataset.mode));
-  };
+  // Runs on every page load, including in-page navigations (each brings fresh buttons).
+  document.addEventListener("astro:page-load", () => {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-mode-btn]")];
 
-  for (const b of buttons) {
-    b.addEventListener("click", () => {
-      const mode = b.dataset.modeBtn as Mode;
-      if (root.dataset.mode === mode) return;
-      root.dataset.mode = mode;
-      writeMode(mode);
-      track("Toggled Mode", { event_label: mode });
-      sync();
-      window.scrollTo(0, 0);
-      window.dispatchEvent(new CustomEvent<Mode>("modechange", { detail: mode }));
-    });
-  }
-  sync();
+    const sync = () => {
+      for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.modeBtn === root.dataset.mode));
+    };
+
+    for (const b of buttons) {
+      b.addEventListener("click", () => {
+        const mode = b.dataset.modeBtn as Mode;
+        if (root.dataset.mode === mode) return;
+        root.dataset.mode = mode;
+        writeMode(mode);
+        track("Toggled Mode", { event_label: mode });
+        sync();
+        window.scrollTo(0, 0);
+        window.dispatchEvent(new CustomEvent<Mode>("modechange", { detail: mode }));
+      });
+    }
+    sync();
+  });
 </script>

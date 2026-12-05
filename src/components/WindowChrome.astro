@@ -2,17 +2,19 @@
 // Playful window controls: yellow minimizes the page into a dock pill, red "closes" it
 // into a goodbye screen. Both are one click to undo, and a reload always starts open.
 // While minimized, the piano scene fills the screen behind the dock pill.
+// The dock, piano scene and goodbye screen persist across in-page navigation (with the
+// music), while #window and its top bar are replaced on every page.
 import PianoScene from "./PianoScene.astro";
 ---
 
-<button type="button" id="dock" aria-label="Restore window" hidden
+<button type="button" id="dock" aria-label="Restore window" hidden transition:persist="dock"
   class="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-card-border bg-card px-5 py-2 text-sm text-text shadow-lg transition hover:border-pink hover:text-pink focus-visible:outline-2 focus-visible:outline-pink">
   <span class="text-pink">✿</span> hannah.sh
 </button>
 
 <PianoScene />
 
-<section id="goodbye" aria-label="Session closed" hidden
+<section id="goodbye" aria-label="Session closed" hidden transition:persist="goodbye"
   class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg px-6 text-center">
   <p class="text-muted">[process completed]</p>
   <pre aria-hidden="true" class="text-left text-lg leading-tight text-pink">{"   /\\_/\\\n  ( •ᴗ• )/  bye! ✿"}</pre>
@@ -30,33 +32,36 @@ import PianoScene from "./PianoScene.astro";
 </section>
 
 <script>
+  import { navigate } from "astro:transitions/client";
   type WindowState = "open" | "minimized" | "closed";
 
   const root = document.documentElement;
-  const win = document.getElementById("window")!;
   const dock = document.getElementById("dock")!;
   const goodbye = document.getElementById("goodbye")!;
   const reopen = document.getElementById("reopen")!;
   const btn = (name: string) => document.querySelector<HTMLButtonElement>(`[data-window-btn="${name}"]`);
   type Doc = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
 
-  function apply(state: WindowState) {
+  let state: WindowState = "open";
+
+  function apply(next: WindowState) {
+    state = next;
     root.dataset.window = state;
-    win.inert = state !== "open";
+    document.getElementById("window")!.inert = state !== "open"; // replaced on every page
     dock.hidden = state !== "minimized";
     goodbye.hidden = state !== "closed";
     document.dispatchEvent(new CustomEvent("windowstate", { detail: state }));
   }
 
-  function set(state: WindowState) {
-    const prev = (root.dataset.window as WindowState) || "open";
-    if (prev === state) return;
+  function set(next: WindowState) {
+    const prev = state;
+    if (prev === next) return;
     const kind =
-      state === "minimized" ? "minimize" : state === "closed" ? "close" : prev === "minimized" ? "restore" : "reopen";
+      next === "minimized" ? "minimize" : next === "closed" ? "close" : prev === "minimized" ? "restore" : "reopen";
     const focus = () =>
-      (state === "minimized"
+      (next === "minimized"
         ? dock
-        : state === "closed"
+        : next === "closed"
           ? reopen
           : prev === "closed"
             ? btn("close")
@@ -65,7 +70,7 @@ import PianoScene from "./PianoScene.astro";
 
     const doc = document as Doc;
     if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      apply(state);
+      apply(next);
       focus();
       return;
     }
@@ -75,27 +80,35 @@ import PianoScene from "./PianoScene.astro";
       root.style.setProperty("--reopen-y", `${r.top + r.height / 2}px`);
     }
     root.dataset.vt = kind;
-    const t = doc.startViewTransition(() => apply(state));
+    const t = doc.startViewTransition(() => apply(next));
     t.finished.finally(() => {
       delete root.dataset.vt;
       focus();
     });
   }
 
-  for (const name of ["minimize", "close"]) {
-    const b = btn(name);
-    if (b) b.disabled = false;
-  }
-  btn("minimize")?.addEventListener("click", () => set("minimized"));
-  btn("close")?.addEventListener("click", () => set("closed"));
+  // The top bar's buttons are new on every page: enable and bind them each time.
+  document.addEventListener("astro:page-load", () => {
+    for (const name of ["minimize", "close"]) {
+      const b = btn(name);
+      if (b) b.disabled = false;
+    }
+    btn("minimize")?.addEventListener("click", () => set("minimized"));
+    btn("close")?.addEventListener("click", () => set("closed"));
+  });
+  // A page swap resets <html> attributes and brings a new #window: reapply the state.
+  document.addEventListener("astro:after-swap", () => apply(state));
   dock.addEventListener("click", () => set("open"));
   // Reopening always lands on the home page: elsewhere (e.g. /projects) it navigates
-  // home, which plays the bubble page transition.
+  // home, and the goodbye screen goes away in that page's bubble transition.
   reopen.addEventListener("click", () => {
     if (location.pathname === "/") set("open");
-    else location.assign("/");
+    else {
+      state = "open";
+      void navigate("/");
+    }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && root.dataset.window && root.dataset.window !== "open") set("open");
+    if (e.key === "Escape" && state !== "open") set("open");
   });
 </script>

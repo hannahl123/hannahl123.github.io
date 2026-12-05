@@ -7,11 +7,13 @@
   import { readTheme, writeTheme, type Theme } from "../lib/theme";
 
   const root = document.documentElement;
-  const btn = document.querySelector<HTMLButtonElement>("[data-theme-btn]");
-  const icon = btn?.querySelector("[data-theme-icon]");
   const system = window.matchMedia("(prefers-color-scheme: dark)");
+  // The button is re-rendered on every in-page navigation, so always look it up fresh.
+  const button = () => document.querySelector<HTMLButtonElement>("[data-theme-btn]");
 
   const apply = (theme: Theme) => {
+    const btn = button();
+    const icon = btn?.querySelector("[data-theme-icon]");
     root.dataset.theme = theme;
     const next = theme === "dark" ? "light" : "dark";
     btn?.setAttribute("aria-label", `Switch to ${next} theme`);
@@ -26,11 +28,13 @@
     }
   })();
 
-  apply(readTheme(storage, system.matches));
-  btn?.addEventListener("click", () => {
-    const next: Theme = root.dataset.theme === "dark" ? "light" : "dark";
-    writeTheme(next, storage);
-    apply(next);
+  document.addEventListener("astro:page-load", () => {
+    apply(readTheme(storage, system.matches));
+    button()?.addEventListener("click", () => {
+      const next: Theme = root.dataset.theme === "dark" ? "light" : "dark";
+      writeTheme(next, storage);
+      apply(next);
+    });
   });
   // Follow live system changes until the visitor picks a theme themselves.
   system.addEventListener("change", () => apply(readTheme(storage, system.matches)));

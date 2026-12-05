@@ -17,20 +17,25 @@ const items = [
 </nav>
 
 <script>
-  const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-section-index] a")].filter((a) => a.hash);
-  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        links.forEach((a) => a.removeAttribute("aria-current"));
-        byId.get(e.target.id)?.setAttribute("aria-current", "true");
-      }
-    },
-    { rootMargin: "-30% 0px -60% 0px" },
-  );
-  byId.forEach((_, id) => {
-    const el = document.getElementById(id);
-    if (el) observer.observe(el);
+  // Re-run on every page load (in-page navigations bring a fresh nav and sections).
+  let observer: IntersectionObserver | undefined;
+  document.addEventListener("astro:page-load", () => {
+    observer?.disconnect();
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-section-index] a")].filter((a) => a.hash);
+    const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          links.forEach((a) => a.removeAttribute("aria-current"));
+          byId.get(e.target.id)?.setAttribute("aria-current", "true");
+        }
+      },
+      { rootMargin: "-30% 0px -60% 0px" },
+    );
+    byId.forEach((_, id) => {
+      const el = document.getElementById(id);
+      if (el) observer!.observe(el);
+    });
   });
 </script>

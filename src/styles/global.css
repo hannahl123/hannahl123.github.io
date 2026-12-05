@@ -188,10 +188,7 @@ html[data-vt="reopen"]::view-transition-old(root) {
   background: var(--color-pink);
 }
 
-/* Bubble transition between pages (cross-document view transitions). */
-@view-transition {
-  navigation: auto;
-}
+/* Bubble transition between pages (Astro view transitions; see Base.astro). */
 @keyframes page-out {
   to {
     opacity: 0;

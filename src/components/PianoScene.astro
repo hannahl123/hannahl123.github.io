@@ -22,7 +22,7 @@ const r = rng(3);
 const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d: r() * 4 }));
 ---
 
-<section id="piano-scene" hidden aria-label="Piano: pick an emoji to play a song">
+<section id="piano-scene" hidden transition:persist="piano" aria-label="Piano: pick an emoji to play a song">
   <div class="ps-stars" aria-hidden="true">
     {stars.map((s) => <i style={`left:${s.x}%;top:${s.y}%;animation-delay:${s.d}s`} />)}
   </div>
