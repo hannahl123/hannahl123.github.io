@@ -89,7 +89,12 @@ import PianoScene from "./PianoScene.astro";
   btn("minimize")?.addEventListener("click", () => set("minimized"));
   btn("close")?.addEventListener("click", () => set("closed"));
   dock.addEventListener("click", () => set("open"));
-  reopen.addEventListener("click", () => set("open"));
+  // Reopening always lands on the home page: elsewhere (e.g. /projects) it navigates
+  // home, which plays the bubble page transition.
+  reopen.addEventListener("click", () => {
+    if (location.pathname === "/") set("open");
+    else location.assign("/");
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && root.dataset.window && root.dataset.window !== "open") set("open");
   });
