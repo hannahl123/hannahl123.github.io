@@ -253,6 +253,69 @@ html:not([data-vt])::view-transition-new(root) {
   animation: bubble 0.75s ease-out var(--delay) both;
 }
 
+/* Home page sections: tap-to-open dropdowns on phones, always open on desktop. */
+.fold-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  cursor: pointer;
+}
+.fold-head::-webkit-details-marker {
+  display: none;
+}
+.fold-head::before {
+  content: "▸";
+  color: var(--color-pink);
+  font-size: 0.8em;
+  transition: transform 0.2s;
+}
+.fold[open] > .fold-head::before {
+  transform: rotate(90deg);
+}
+.fold-head:focus-visible {
+  outline: 2px solid var(--color-pink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+@keyframes fold-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.fold[open] > .fold-body {
+  animation: fold-in 0.2s ease-out;
+}
+@media (min-width: 641px) {
+  .fold-head {
+    cursor: default;
+  }
+  .fold-head::before {
+    display: none;
+  }
+  .fold[open] > .fold-body {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  /* work experience first; collapsed sections sit closer together */
+  .read-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  .read-sections > * {
+    margin-block: 0 !important;
+  }
+  .read-sections > #top {
+    order: -2;
+  }
+  .read-sections > #work {
+    order: -1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

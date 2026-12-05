@@ -1,0 +1,14 @@
+---
+// A home page section whose prompt line is a tap-to-open dropdown on phones. Desktop keeps
+// every section open (src/lib/folds.ts). Without JS, phones still get the native dropdown.
+import Prompt from "./Prompt.astro";
+interface Props { id: string; cmd: string; open?: boolean }
+const { id, cmd, open = false } = Astro.props;
+---
+
+<section id={id} class="scroll-mt-24">
+  <details class="fold" data-fold open={open}>
+    <summary class="fold-head"><Prompt cmd={cmd} /></summary>
+    <div class="fold-body"><slot /></div>
+  </details>
+</section>

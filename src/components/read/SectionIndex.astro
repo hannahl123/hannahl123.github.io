@@ -11,7 +11,7 @@ const items = [
   class="sticky top-[var(--topbar-h)] z-10 -mx-5 overflow-x-auto bg-bg/90 px-5 py-2 backdrop-blur xl:fixed xl:top-28 xl:right-8 xl:mx-0 xl:bg-transparent xl:p-0 xl:backdrop-blur-none">
   <ul class="flex gap-4 text-sm xl:flex-col xl:gap-2 xl:text-right">
     {items.map(({ label, href }) => (
-      <li><a href={href} class="whitespace-nowrap text-muted transition hover:text-pink aria-[current=true]:text-pink">~/{label}{href.startsWith("/") && " ↗"}</a></li>
+      <li class={label === "work" ? "max-sm:-order-1" : undefined}><a href={href} class="whitespace-nowrap text-muted transition hover:text-pink aria-[current=true]:text-pink">~/{label}{href.startsWith("/") && " ↗"}</a></li>
     ))}
   </ul>
 </nav>
