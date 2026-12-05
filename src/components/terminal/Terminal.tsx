@@ -221,7 +221,9 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
             ))}
           </div>
           {hint.length > 0 && <p className="mt-3 text-mint">{hint.join("  ")}</p>}
-        <label className="mt-3 flex items-center gap-2">
+        {/* no gap: PromptLine already ends with a space, same as the echoed lines, so the
+            command doesn't shift left when Enter moves it into the output */}
+        <label className="mt-3 flex items-center">
           <span className="sr-only">Terminal command</span>
           <PromptLine />
           <span className="relative min-w-0 flex-1">
