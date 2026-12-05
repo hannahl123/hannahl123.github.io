@@ -1,13 +1,14 @@
 ---
-// A home page section whose prompt line is a tap-to-open dropdown on phones. Desktop keeps
-// every section open (src/lib/folds.ts). Without JS, phones still get the native dropdown.
+// A home page section whose prompt line is a tap-to-open dropdown on phones. Rendered open,
+// so without JS everything shows; on phones an inline script in index.astro closes all but
+// work before first paint, and src/lib/folds.ts handles the rest.
 import Prompt from "./Prompt.astro";
-interface Props { id: string; cmd: string; open?: boolean }
-const { id, cmd, open = false } = Astro.props;
+interface Props { id: string; cmd: string }
+const { id, cmd } = Astro.props;
 ---
 
 <section id={id} class="scroll-mt-24">
-  <details class="fold" data-fold open={open}>
+  <details class="fold" data-fold open>
     <summary class="fold-head"><Prompt cmd={cmd} /></summary>
     <div class="fold-body"><slot /></div>
   </details>

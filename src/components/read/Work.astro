@@ -6,6 +6,6 @@ interface Props { jobs: Job[] }
 const { jobs } = Astro.props;
 ---
 
-<Fold id="work" cmd="cat work.log" open>
+<Fold id="work" cmd="cat work.log">
   <div class="mt-4 space-y-4">{jobs.map((job) => <JobCard job={job} />)}</div>
 </Fold>

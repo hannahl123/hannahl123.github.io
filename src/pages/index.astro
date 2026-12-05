@@ -23,9 +23,12 @@ const { profile, jobs, lastUpdated } = data;
       <Contact profile={profile} />
     </div>
     <script is:inline>
-      // Before first paint: desktop shows every section open (phones start with only work).
-      if (matchMedia("(min-width: 641px)").matches)
-        document.querySelectorAll("[data-fold]").forEach((d) => (d.open = true));
+      // Before first paint: phones start with only work open (or the #section in the URL).
+      if (matchMedia("(max-width: 640px)").matches)
+        document.querySelectorAll("[data-fold]").forEach((d) => {
+          const id = d.parentElement.id;
+          d.open = id === "work" || location.hash === "#" + id;
+        });
     </script>
     <Footer lastUpdated={lastUpdated} />
   </main>
