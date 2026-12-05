@@ -83,3 +83,7 @@ fills pink as the piece plays. Clicking or dragging the bar jumps to that point 
 continues from there; paused: moves the resume point). Paused freezes it; idle shows
 `0:00 / 0:00` dimmed and disabled. Updates about 4× a second, only while minimized. Same spot on
 phones. Keyboard accessible (it's a native range slider labelled "Seek").
+
+## Addendum 3 (2026-12-05): music outlives the scene
+Restoring from minimized no longer stops the music, and closing the window does. The playback
+engine is now shared with the vinyl mini player; see `2026-12-05-vinyl-player-design.md`.
