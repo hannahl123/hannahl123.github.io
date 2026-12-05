@@ -144,6 +144,23 @@ import PlayerControls from "./PlayerControls.astro";
     border-radius: 1rem;
     background: var(--color-card);
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+    /* pops out of the record (bottom-left) and shrinks back into it */
+    transform-origin: left bottom;
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+    transition:
+      opacity 0.14s ease-in,
+      transform 0.16s ease-in;
+  }
+  .vinyl-card:not(.is-open) {
+    pointer-events: none; /* closing: let clicks through */
+  }
+  .vinyl-card.is-open {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.18s ease-out,
+      transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .vinyl-card[hidden] {
     display: none;
@@ -227,19 +244,35 @@ import PlayerControls from "./PlayerControls.astro";
   music.subscribe(render);
   render();
 
+  let isOpen = false;
+  let hideTimer = 0;
+
+  // The card animates in and out (see .is-open); it's only `hidden` once fully closed.
   function setOpen(open: boolean, focusRecord = false) {
-    card.hidden = !open;
+    if (open === isOpen) return;
+    isOpen = open;
     btn.setAttribute("aria-expanded", String(open));
-    if (open) refresh();
-    if (!open && focusRecord) btn.focus({ preventScroll: true });
+    window.clearTimeout(hideTimer);
+    if (open) {
+      card.hidden = false;
+      refresh();
+      void card.offsetWidth; // start the transition from the closed look
+      card.classList.add("is-open");
+    } else {
+      card.classList.remove("is-open");
+      const instant = matchMedia("(prefers-reduced-motion: reduce)").matches || getComputedStyle(root).display === "none";
+      if (instant) card.hidden = true;
+      else hideTimer = window.setTimeout(() => (card.hidden = true), 180);
+      if (focusRecord) btn.focus({ preventScroll: true });
+    }
   }
 
-  btn.addEventListener("click", () => setOpen(card.hidden === true));
+  btn.addEventListener("click", () => setOpen(!isOpen));
   document.addEventListener("pointerdown", (e) => {
-    if (!card.hidden && !root.contains(e.target as Node)) setOpen(false);
+    if (isOpen && !root.contains(e.target as Node)) setOpen(false);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !card.hidden) setOpen(false, true);
+    if (e.key === "Escape" && isOpen) setOpen(false, true);
   });
   // Minimized or closed: the record is hidden, so put the card away too.
   document.addEventListener("windowstate", (e) => {
