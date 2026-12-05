@@ -1,7 +1,7 @@
 ---
 // Shown only while the window is minimized: a piano with floating emoji buttons. Each emoji
 // makes the piano play its piece by itself. Starts/stops on the "windowstate" event from
-// WindowChrome, so nothing runs (timers, audio) unless minimized.
+// WindowChrome. Its visuals only run while minimized; the music lives in the shared engine.
 import { PIECES, rng } from "../lib/piano/songs";
 import { keyLayout } from "../lib/piano/keyboard";
 
@@ -631,17 +631,14 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
 
 <script>
   import { PIECES } from "../lib/piano/songs";
-  import { createPlayer } from "../lib/piano/scheduler";
-  import { createQueue } from "../lib/piano/queue";
-  import { formatTime, pieceDuration } from "../lib/piano/time";
-  import { createSynth } from "../lib/piano/synth";
+  import { formatTime } from "../lib/piano/time";
   import { foldIntoRange } from "../lib/piano/keyboard";
+  import { music, synth } from "../lib/piano/engine";
 
   const scene = document.getElementById("piano-scene")!;
   const lcd = scene.querySelector<HTMLElement>("[data-lcd]")!;
   const emos = [...scene.querySelectorAll<HTMLButtonElement>(".ps-emo")];
   const ctl = (name: string) => scene.querySelector<HTMLButtonElement>(`[data-ctl="${name}"]`)!;
-  const GAP_MS = 1500; // let the last chord ring out before the next piece
   const progress = scene.querySelector<HTMLElement>(".ps-progress")!;
   const seek = scene.querySelector<HTMLInputElement>("[data-seek]")!;
   const elapsedEl = scene.querySelector<HTMLElement>("[data-elapsed]")!;
@@ -652,32 +649,31 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   const color = () => `var(${pick(COLORS)})`;
 
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const synth = createSynth();
   const pending = new Set<number>(); // key-light timeouts for notes already handed to the synth
   let running = false;
   let driftTimer = 0;
-  const queue = createQueue(PIECES.length);
-  let mode: "idle" | "playing" | "paused" = "idle";
-  let pausedAt: number | null = null; // seconds into the current piece; null = at its end
-  let advanceTimer = 0;
   let progressTimer = 0;
   let dragging = false; // while the seek bar is being dragged, don't fight the user
 
-  const player = createPlayer(
-    {
-      now: () => synth.now(), // audio clock, not wall clock: see synth.now()
-      setTimer: (fn, ms) => window.setTimeout(fn, ms),
-      clearTimer: (h) => window.clearTimeout(h as number),
-    },
-    (e, delay) => {
-      synth.tone(e.midi, e.vel, delay);
-      const id = window.setTimeout(() => {
-        pending.delete(id);
-        light(e.midi, e.lh);
-      }, delay * 1000);
-      pending.add(id);
-    },
-  );
+  // Key lights follow the shared player's notes, but only while the scene is on screen.
+  music.onNote((e, delay) => {
+    if (!running) return;
+    const id = window.setTimeout(() => {
+      pending.delete(id);
+      light(e.midi, e.lh);
+    }, delay * 1000);
+    pending.add(id);
+  });
+  // A stop/pause/jump silences notes already scheduled, so drop their key lights too.
+  music.subscribe(() => {
+    if (music.state.mode !== "playing") clearLights();
+    if (running) render();
+  });
+
+  function clearLights() {
+    pending.forEach((id) => window.clearTimeout(id));
+    pending.clear();
+  }
 
   function visibleKeyboard() {
     return [...scene.querySelectorAll<HTMLElement>("[data-keyboard]")].find((k) => k.getClientRects().length > 0);
@@ -708,7 +704,7 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   }
 
   function render() {
-    const cur = queue.current;
+    const { mode, current: cur, shuffle, repeat } = music.state;
     const piece = cur === null ? null : PIECES[cur];
     emos.forEach((b, i) => b.setAttribute("aria-pressed", String(mode !== "idle" && i === cur)));
     lcd.textContent =
@@ -717,22 +713,12 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     const play = ctl("play");
     play.classList.toggle("is-playing", mode === "playing");
     play.setAttribute("aria-label", mode === "playing" ? "Pause" : "Play");
-    ctl("shuffle").setAttribute("aria-pressed", String(queue.shuffle));
+    ctl("shuffle").setAttribute("aria-pressed", String(shuffle));
     const rep = ctl("repeat");
-    rep.dataset.repeat = queue.repeat;
-    rep.setAttribute("aria-pressed", String(queue.repeat !== "off"));
-    rep.setAttribute("aria-label", `Repeat: ${queue.repeat}`);
+    rep.dataset.repeat = repeat;
+    rep.setAttribute("aria-pressed", String(repeat !== "off"));
+    rep.setAttribute("aria-label", `Repeat: ${repeat}`);
     updateProgress();
-  }
-
-  /** Where we are in the current piece: live while playing, frozen while paused, full during
-   *  the gap after a piece; null when idle. */
-  function position(): { pos: number; dur: number } | null {
-    const cur = queue.current;
-    if (mode === "idle" || cur === null) return null;
-    const dur = pieceDuration(PIECES[cur]);
-    const pos = mode === "paused" ? (pausedAt ?? dur) : (player.position() ?? dur);
-    return { pos, dur };
   }
 
   function showTimes(pos: number, dur: number) {
@@ -746,9 +732,9 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
 
   function updateProgress() {
     if (dragging) return;
-    const p = position();
+    const p = music.position();
     progress.classList.toggle("idle", !p);
-    progress.classList.toggle("playing", mode === "playing" && player.playing !== null);
+    progress.classList.toggle("playing", music.state.mode === "playing" && music.midPiece());
     seek.disabled = !p;
     if (!p) {
       seek.max = "1";
@@ -762,70 +748,6 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     seek.max = String(p.dur);
     seek.value = String(p.pos);
     showTimes(p.pos, p.dur);
-  }
-
-  function seekTo(t: number) {
-    const cur = queue.current;
-    if (cur === null || mode === "idle") return;
-    if (mode === "paused") {
-      pausedAt = t;
-      updateProgress();
-    } else playIndex(cur, t);
-  }
-
-  /** Silence everything in flight (notes, key lights, the gap before the next piece). */
-  function clearPlayback() {
-    player.stop();
-    synth.silence();
-    pending.forEach((id) => window.clearTimeout(id));
-    pending.clear();
-    window.clearTimeout(advanceTimer);
-  }
-
-  function playIndex(i: number, fromSec = 0) {
-    clearPlayback();
-    queue.jump(i);
-    pausedAt = null;
-    mode = "playing";
-    void synth.resume();
-    player.play(PIECES[i], onPieceEnd, fromSec);
-    render();
-  }
-
-  function advance() {
-    const n = queue.next(true);
-    if (n === null) {
-      mode = "idle";
-      render();
-    } else playIndex(n);
-  }
-
-  function onPieceEnd() {
-    advanceTimer = window.setTimeout(advance, GAP_MS);
-  }
-
-  function pause() {
-    if (mode !== "playing") return;
-    pausedAt = player.pause(); // null when paused in the gap between pieces
-    clearPlayback();
-    mode = "paused";
-    render();
-  }
-
-  function resume() {
-    const cur = queue.current;
-    if (cur === null) return;
-    // paused in the gap after a piece: Play is an explicit request, so always play something
-    // (after the last piece with repeat off, that's the start of the order again)
-    if (pausedAt === null) playIndex(queue.next(true) ?? queue.next(false)!);
-    else playIndex(cur, pausedAt);
-  }
-
-  function stopPlayback() {
-    clearPlayback();
-    mode = "idle";
-    pausedAt = null;
-    render();
   }
 
   function drift() {
@@ -847,9 +769,10 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
   function driftLoop() {
     if (!running || reducedMotion()) return;
     drift();
-    driftTimer = window.setTimeout(driftLoop, player.playing ? 350 : 1100);
+    driftTimer = window.setTimeout(driftLoop, music.midPiece() ? 350 : 1100);
   }
 
+  /** Show the scene and its visuals. The music itself is independent of the scene. */
   function start() {
     if (running) return;
     running = true;
@@ -859,57 +782,39 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     driftLoop();
   }
 
+  /** Hide the scene and stop its visuals (drift, key lights) — not the music. */
   function stop() {
     if (!running) return;
     running = false;
     window.clearTimeout(driftTimer);
     window.clearInterval(progressTimer);
     dragging = false;
-    stopPlayback();
+    clearLights();
     scene.querySelectorAll(".ps-drift, .ps-note").forEach((n) => n.remove());
     scene.hidden = true;
   }
 
   // Emoji: jump to that piece; clicking the one that's playing pauses it, again resumes it.
-  emos.forEach((btn, i) => {
-    btn.addEventListener("click", () => {
-      // In the gap after a piece ends (or paused there) there's nothing to pause/resume:
-      // clicking its emoji again means "play it again".
-      const midPiece = player.playing !== null;
-      if (queue.current === i && mode === "playing" && midPiece) pause();
-      else if (queue.current === i && mode === "paused" && pausedAt !== null) resume();
-      else playIndex(i);
-    });
-  });
-
-  ctl("play").addEventListener("click", () => {
-    if (mode === "playing") pause();
-    else if (mode === "paused") resume();
-    else playIndex(queue.next(false)!);
-  });
+  emos.forEach((btn, i) => btn.addEventListener("click", () => music.pick(i)));
+  ctl("play").addEventListener("click", () => music.toggle());
   // Seek bar: dragging previews the time; letting go (or a click / arrow key) jumps there.
   seek.addEventListener("input", () => {
-    const p = position();
+    const p = music.position();
     if (!p) return;
     dragging = true;
     showTimes(Number(seek.value), p.dur);
   });
   seek.addEventListener("change", () => {
     dragging = false;
-    seekTo(Number(seek.value));
+    music.seek(Number(seek.value));
+    updateProgress();
   });
   for (const ev of ["pointerup", "pointercancel", "blur"]) seek.addEventListener(ev, () => (dragging = false));
 
-  ctl("next").addEventListener("click", () => playIndex(queue.next(false)!));
-  ctl("prev").addEventListener("click", () => playIndex(queue.prev()));
-  ctl("shuffle").addEventListener("click", () => {
-    queue.setShuffle(!queue.shuffle);
-    render();
-  });
-  ctl("repeat").addEventListener("click", () => {
-    queue.cycleRepeat();
-    render();
-  });
+  ctl("next").addEventListener("click", () => music.next());
+  ctl("prev").addEventListener("click", () => music.prev());
+  ctl("shuffle").addEventListener("click", () => music.setShuffle(!music.state.shuffle));
+  ctl("repeat").addEventListener("click", () => music.cycleRepeat());
 
   // Hand-played keys sound on press. A touch press doesn't count as a user gesture for
   // starting audio, so until audio is running the note waits for the release (which does).
@@ -932,8 +837,13 @@ const stars = Array.from({ length: 60 }, () => ({ x: r() * 100, y: r() * 100, d:
     synth.resume().then(() => playKey(midi), () => {});
   });
 
+  // Minimized: show the scene. Restored: hide it but keep the music. Closed: stop the music.
   document.addEventListener("windowstate", (e) => {
-    if ((e as CustomEvent<string>).detail === "minimized") start();
-    else stop();
+    const state = (e as CustomEvent<string>).detail;
+    if (state === "minimized") start();
+    else {
+      stop();
+      if (state === "closed") music.stop();
+    }
   });
 </script>
