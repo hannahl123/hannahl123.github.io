@@ -73,7 +73,7 @@ body {
   color: var(--color-on-pink);
 }
 
-/* Terminal: blinking block cursor and bunny moods (both off under reduced motion). */
+/* Terminal: blinking block cursor and cat moods (both off under reduced motion). */
 @keyframes blink {
   50% {
     opacity: 0;
@@ -82,25 +82,25 @@ body {
 .cursor-blink {
   animation: blink 1s steps(1) infinite;
 }
-@keyframes bunny-hop {
+@keyframes cat-hop {
   0%, 100% { transform: translateY(0); }
   40% { transform: translateY(-4px); }
 }
-@keyframes bunny-tilt {
+@keyframes cat-tilt {
   0%, 100% { transform: rotate(0); }
   30% { transform: rotate(-4deg); }
   70% { transform: rotate(4deg); }
 }
-.bunny {
+.ascii-cat {
   display: inline-block;
   transform-origin: bottom center;
 }
-.bunny[data-mood="love"],
-.bunny[data-mood="happy"] {
-  animation: bunny-hop 0.6s ease-out 2;
+.ascii-cat[data-mood="love"],
+.ascii-cat[data-mood="happy"] {
+  animation: cat-hop 0.6s ease-out 2;
 }
-.bunny[data-mood="confused"] {
-  animation: bunny-tilt 0.8s ease-in-out 1;
+.ascii-cat[data-mood="confused"] {
+  animation: cat-tilt 0.8s ease-in-out 1;
 }
 
 /* Window controls (same-document view transitions, so only what's on screen animates).

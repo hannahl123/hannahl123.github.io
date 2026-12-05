@@ -26,10 +26,10 @@ const TONE: Record<Tone, string> = {
   error: "text-error",
 };
 
-const BUNNY = {
-  happy: "  _(\\_/)\n ( •ᴗ• )\n / >✿",
-  love: "  _(\\_/)\n ( ♥ᴗ♥ )\n / >✿",
-  confused: "  _(\\_/)\n ( •_• )?\n / >✿",
+const CAT = {
+  happy: "  /\\_/\\\n ( •ᴗ• )\n / >✿",
+  love: "  /\\_/\\\n ( ♥ᴗ♥ )\n / >✿",
+  confused: "  /\\_/\\\n ( •_• )?\n / >✿",
 } as const;
 
 function PromptLine({ children }: { children?: ReactNode }) {
@@ -97,10 +97,10 @@ function BlockView({ block }: { block: Block }) {
         </div>
       );
     }
-    case "bunny":
+    case "cat":
       return (
-        <pre aria-hidden="true" className="bunny text-pink leading-tight" data-mood={block.mood}>
-          {BUNNY[block.mood]}
+        <pre aria-hidden="true" className="ascii-cat text-pink leading-tight" data-mood={block.mood}>
+          {CAT[block.mood]}
         </pre>
       );
   }
@@ -188,7 +188,7 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
           <p className="mt-2 text-muted">welcome! type a command, or click one below ↓</p>
         </div>
         <pre aria-hidden="true" className="hidden text-pink leading-tight sm:block">
-          {BUNNY.happy}
+          {CAT.happy}
         </pre>
       </div>
 

@@ -7,7 +7,7 @@ export type Block =
   | { type: "links"; items: { label: string; href: string }[] }
   | { type: "job"; job: Job }
   | { type: "list"; items: string[]; tone?: Tone }
-  | { type: "bunny"; mood: "happy" | "love" | "confused" };
+  | { type: "cat"; mood: "happy" | "love" | "confused" };
 export type Effect = { kind: "clear" } | { kind: "open"; href: string };
 export interface CommandResult {
   blocks: Block[];
@@ -98,7 +98,7 @@ export function runCommand(input: string, data: SiteData): CommandResult {
           t(profile.name, "pink"),
           t(profile.tagline, "muted"),
           t(`status: "${profile.status}"`, "butter"),
-          { type: "bunny", mood: "happy" },
+          { type: "cat", mood: "happy" },
         ],
       };
     case "about":
@@ -138,7 +138,7 @@ export function runCommand(input: string, data: SiteData): CommandResult {
       if (arg.toLowerCase() === "hire hannah") {
         return openResume(data, [
           t("permission granted ♥", "butter"),
-          { type: "bunny", mood: "love" },
+          { type: "cat", mood: "love" },
           t("opening resume.pdf…", "muted"),
         ]);
       }

@@ -77,7 +77,7 @@ describe("runCommand", () => {
     expect(r.track).toBe("resume");
     expect(r.effect).toEqual({ kind: "open", href: "/Resume_Hannah_Liu.pdf" });
     expect(text(r.blocks)).toContain("permission granted ♥");
-    expect(r.blocks).toContainEqual({ type: "bunny", mood: "love" });
+    expect(r.blocks).toContainEqual({ type: "cat", mood: "love" });
   });
 
   it("clear returns clear effect", () => {
