@@ -21,7 +21,7 @@ export function slugify(title: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "at **Wealthsimple**." → plain and emphasized pieces, for bold-italic names in prose. */
+/** "at **Wealthsimple**." → plain and emphasized pieces, for bold names in prose. */
 export function emphasis(text: string): { text: string; em: boolean }[] {
   return text
     .split(/\*\*(.+?)\*\*/)

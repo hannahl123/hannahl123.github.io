@@ -48,7 +48,7 @@ function BlockView({ block }: { block: Block }) {
     case "text":
       return (
         <p className={`whitespace-pre-wrap ${TONE[block.tone ?? "default"]}`}>
-          {emphasis(block.text).map((s, i) => (s.em ? <strong key={i} className="font-bold italic">{s.text}</strong> : s.text))}
+          {emphasis(block.text).map((s, i) => (s.em ? <strong key={i} className="font-bold">{s.text}</strong> : s.text))}
         </p>
       );
     case "list":
