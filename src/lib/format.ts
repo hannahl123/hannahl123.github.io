@@ -20,3 +20,11 @@ export function slugify(title: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/** "at **Wealthsimple**." → plain and emphasized pieces, for bold-italic names in prose. */
+export function emphasis(text: string): { text: string; em: boolean }[] {
+  return text
+    .split(/\*\*(.+?)\*\*/)
+    .map((t, i) => ({ text: t, em: i % 2 === 1 }))
+    .filter((s) => s.text !== "");
+}

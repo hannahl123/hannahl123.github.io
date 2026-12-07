@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateRange, slugify } from "./format";
+import { formatDateRange, slugify, emphasis } from "./format";
 
 describe("formatDateRange", () => {
   it("same year gives the year once", () => {
@@ -23,4 +23,18 @@ describe("slugify", () => {
     );
     expect(slugify("  Pocket  Pantry ")).toBe("pocket-pantry");
   });
+});
+
+describe("emphasis", () => {
+  it("splits **marked** words out", () => {
+    expect(emphasis("at **Wealthsimple** and **Shopify**.")).toEqual([
+      { text: "at ", em: false },
+      { text: "Wealthsimple", em: true },
+      { text: " and ", em: false },
+      { text: "Shopify", em: true },
+      { text: ".", em: false },
+    ]);
+  });
+  it("plain text is one segment", () => expect(emphasis("hi")).toEqual([{ text: "hi", em: false }]));
+  it("an unclosed ** stays as typed", () => expect(emphasis("a ** b")).toEqual([{ text: "a ** b", em: false }]));
 });

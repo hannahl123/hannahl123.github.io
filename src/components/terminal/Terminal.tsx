@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { runCommand, type Block, type Tone } from "../../lib/terminal/commands";
 import { complete } from "../../lib/terminal/complete";
+import { emphasis } from "../../lib/format";
 import { trackResume } from "../../lib/analytics";
 import type { SiteData } from "../../lib/types";
 
@@ -45,7 +46,11 @@ function PromptLine({ children }: { children?: ReactNode }) {
 function BlockView({ block }: { block: Block }) {
   switch (block.type) {
     case "text":
-      return <p className={`whitespace-pre-wrap ${TONE[block.tone ?? "default"]}`}>{block.text}</p>;
+      return (
+        <p className={`whitespace-pre-wrap ${TONE[block.tone ?? "default"]}`}>
+          {emphasis(block.text).map((s, i) => (s.em ? <strong key={i} className="font-bold italic">{s.text}</strong> : s.text))}
+        </p>
+      );
     case "list":
       return (
         <ul className={`flex flex-wrap gap-x-5 gap-y-1 ${TONE[block.tone ?? "default"]}`}>

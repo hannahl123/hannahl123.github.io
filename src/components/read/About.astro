@@ -1,11 +1,12 @@
 ---
 import Fold from "./Fold.astro";
+import { emphasis } from "../../lib/format";
 interface Props { paragraphs: string[] }
 const { paragraphs } = Astro.props;
 ---
 
 <Fold id="about" cmd="cat about.md">
   <div class="mt-4 space-y-4 leading-relaxed text-text/90">
-    {paragraphs.map((p) => <p>{p}</p>)}
+    {paragraphs.map((p) => <p>{emphasis(p).map((s) => (s.em ? <strong class="font-bold italic text-text">{s.text}</strong> : s.text))}</p>)}
   </div>
 </Fold>
