@@ -299,7 +299,7 @@ html:not([data-vt])::view-transition-new(root) {
   }
 }
 @media (max-width: 640px) {
-  /* work experience first; collapsed sections sit closer together */
+  /* collapsed sections sit closer together */
   .read-sections {
     display: flex;
     flex-direction: column;
@@ -307,12 +307,6 @@ html:not([data-vt])::view-transition-new(root) {
   }
   .read-sections > * {
     margin-block: 0 !important;
-  }
-  .read-sections > #top {
-    order: -2;
-  }
-  .read-sections > #work {
-    order: -1;
   }
 }
 
