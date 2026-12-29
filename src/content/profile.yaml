@@ -10,13 +10,13 @@
     linkedin: "https://www.linkedin.com/in/hannah-liu2006/"
     email: "liu.hannah136@gmail.com"
     instagram: "https://www.instagram.com/hannahliu136/"
-interests:
+  interests:
   - "playing piano"
   - "crocheting amigurimi"
   - "going on walks"
   - "finding new hobbies and trying new things, like rock climbing"
   - "BTS, K-pop, and C-pop (Jay Chou, JJ Lin, etc.)"
-personality:
+  personality:
   - "enthusiastic, friendly, outgoing, easygoing, and bubbly"
   - "ESTJ-T"
   - "usually the organizer/leader in teams and group projects — keeping people together, planning tasks, and assigning work"
@@ -24,7 +24,7 @@ personality:
   - "founded and led Math Club in high school"
   - "led 3 projects at Wealthsimple and contributed to the business credit card rollout and insurance-enrollment work"
   - "joined the CS club at UWaterloo; in first year brought together a group of newly met people to build ShopSmart"
-faq:
+  faq:
   - q: "What are you looking for?"
     a: "Summer 2027 software engineering internships in the USA or Canada."
   - q: "What areas are you interested in working in?"
