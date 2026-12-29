@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { runCommand, type Block, type Tone } from "../../lib/terminal/commands";
 import { complete } from "../../lib/terminal/complete";
+import { askChat, type ChatMessage } from "../../lib/terminal/chat";
 import { emphasis } from "../../lib/format";
 import { trackResume } from "../../lib/analytics";
 import type { SiteData } from "../../lib/types";
@@ -13,10 +14,12 @@ interface Props {
 interface Entry {
   id: number;
   input?: string;
+  path?: string;
   blocks: Block[];
 }
 
 const CHIPS = ["about", "experience", "projects", "resume", "contact", "help"] as const;
+const DIRS = new Set(["about", "experience", "projects", "resume", "contact"]);
 
 const TONE: Record<Tone, string> = {
   default: "text-text",
@@ -33,12 +36,12 @@ const CAT = {
   confused: "  /\\_/\\\n ( •_• )?\n / >✿",
 } as const;
 
-function PromptLine({ children }: { children?: ReactNode }) {
+function PromptLine({ path = "~", children }: { path?: string; children?: ReactNode }) {
   return (
     <span className="whitespace-pre-wrap break-words">
-      <span className="text-pink">hannah</span>
+      <span className="text-pink">hannahl123</span>
       <span className="text-muted">@</span>
-      <span className="text-mint">waterloo</span> <span className="text-muted">~ $</span> {children}
+      <span className="text-mint">waterloo</span> <span className="text-muted">{path} $</span> {children}
     </span>
   );
 }
@@ -114,10 +117,12 @@ function BlockView({ block }: { block: Block }) {
 export default function Terminal({ data, onTrack = trackResume }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [value, setValue] = useState("");
+  const [cwd, setCwd] = useState("~");
   const [hint, setHint] = useState<string[]>([]);
   const history = useRef<string[]>([]);
   const cursor = useRef(0);
   const nextId = useRef(0);
+  const chatHistory = useRef<ChatMessage[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -140,15 +145,72 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
     return () => window.removeEventListener("modechange", focusIfShown);
   }, []);
 
-  const run = (input: string) => {
-    const result = runCommand(input, data);
-    if (input.trim()) history.current.push(input.trim());
+  // Cmd+K clears the terminal, like a real shell.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!(e.metaKey && e.key.toLowerCase() === "k")) return;
+      if (document.documentElement.dataset.mode !== "terminal") return;
+      e.preventDefault();
+      setEntries([]);
+      setHint([]);
+      chatHistory.current = [];
+      inputRef.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const run = async (input: string) => {
+    const trimmed = input.trim();
+    if (trimmed) history.current.push(trimmed);
     cursor.current = history.current.length;
     setHint([]);
+
+    const askMatch = /^ask(?:\s+([\s\S]*))?$/i.exec(trimmed);
+    if (askMatch) {
+      const question = (askMatch[1] ?? "").trim();
+      if (!question) {
+        setEntries((prev) => [
+          ...prev,
+          { id: nextId.current++, input, path: cwd, blocks: [{ type: "text", text: "usage: ask <question>", tone: "muted" }] },
+        ]);
+        return;
+      }
+      const id = nextId.current++;
+      setEntries((prev) => [
+        ...prev,
+        { id, input, path: cwd, blocks: [{ type: "text", text: "thinking…", tone: "muted" }] },
+      ]);
+      try {
+        const answer = await askChat(question, data, chatHistory.current);
+        chatHistory.current = [...chatHistory.current, { role: "user", content: question }, { role: "assistant", content: answer }];
+        setEntries((prev) =>
+          prev.map((e) => (e.id === id ? { ...e, blocks: [{ type: "text", text: answer }] } : e)),
+        );
+      } catch {
+        setEntries((prev) =>
+          prev.map((e) =>
+            e.id === id
+              ? {
+                  ...e,
+                  blocks: [
+                    { type: "text", text: "chat is unavailable right now — try 'contact' to reach me ✿", tone: "error" },
+                  ],
+                }
+              : e,
+          ),
+        );
+      }
+      return;
+    }
+
+    const result = runCommand(input, data, cwd);
+    if (result.cwd) setCwd(result.cwd);
     if (result.effect?.kind === "clear") {
       setEntries([]);
+      chatHistory.current = [];
     } else {
-      setEntries((prev) => [...prev, { id: nextId.current++, input, blocks: result.blocks }]);
+      setEntries((prev) => [...prev, { id: nextId.current++, input, path: cwd, blocks: result.blocks }]);
     }
     if (result.effect?.kind === "open") window.open(result.effect.href, "_blank", "noopener");
     if (result.track) onTrack?.(result.track);
@@ -177,7 +239,7 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
     } else if (e.key === "Tab") {
       if (!value.trim()) return; // let Tab move focus when the line is empty
       e.preventDefault();
-      const r = complete(value, data);
+      const r = complete(value, data, cwd);
       setValue(r.value);
       setHint(r.options.length > 1 ? r.options : []);
     }
@@ -191,6 +253,10 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
             {data.profile.name} <span className="text-pink">✿</span>
           </p>
           <p className="mt-2 text-muted">welcome! type a command, or click one below ↓</p>
+          <p className="mt-1 text-sm text-muted">
+            try <span className="text-mint">ask</span> anything about me — e.g.{" "}
+            <span className="text-mint">ask what has hannah built?</span>
+          </p>
         </div>
         <pre aria-hidden="true" className="hidden text-pink leading-tight sm:block">
           {CAT.happy}
@@ -204,7 +270,7 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              run(c);
+              run(DIRS.has(c) ? `cd ${c}` : c);
             }}
             className="rounded-full border border-card-border px-3 py-1 text-sm text-text transition hover:border-pink hover:text-pink focus-visible:outline-2 focus-visible:outline-pink"
           >
@@ -218,7 +284,7 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
           <div data-testid="terminal-output" aria-live="polite" className="space-y-3">
             {entries.map((entry) => (
               <div key={entry.id} className="space-y-1">
-                <PromptLine>{entry.input}</PromptLine>
+                <PromptLine path={entry.path}>{entry.input}</PromptLine>
                 {entry.blocks.map((b, i) => (
                   <BlockView key={i} block={b} />
                 ))}
@@ -231,7 +297,7 @@ export default function Terminal({ data, onTrack = trackResume }: Props) {
             command would jump up by that margin when Enter moves it into the output. */}
         <label className={`flex items-center ${entries.length || hint.length ? "mt-3" : ""}`}>
           <span className="sr-only">Terminal command</span>
-          <PromptLine />
+          <PromptLine path={cwd} />
           <span className="relative min-w-0 flex-1">
             <input
               ref={inputRef}

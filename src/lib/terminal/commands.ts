@@ -13,6 +13,8 @@ export interface CommandResult {
   blocks: Block[];
   effect?: Effect;
   track?: "resume";
+  /** New working directory after `cd` (formatted like `~/projects`). */
+  cwd?: string;
 }
 
 export const COMMANDS = [
@@ -25,6 +27,8 @@ export const COMMANDS = [
   "resume",
   "contact",
   "clear",
+  "cd",
+  "ask",
 ] as const;
 
 const HELP: Record<(typeof COMMANDS)[number], string> = {
@@ -37,6 +41,8 @@ const HELP: Record<(typeof COMMANDS)[number], string> = {
   resume: "open my resume (pdf)",
   contact: "ways to say hi",
   clear: "clear the screen",
+  cd: "cd <dir> — move around (~ for home)",
+  ask: "ask <question> — chat with my AI twin",
 };
 
 const LINK_LABELS: Record<string, string> = {
@@ -75,7 +81,87 @@ function openResume(data: SiteData, blocks: Block[]): CommandResult {
   return { blocks, effect: { kind: "open", href: data.profile.resume }, track: "resume" };
 }
 
-export function runCommand(input: string, data: SiteData): CommandResult {
+export interface DirListing {
+  dirs: string[];
+  files: string[];
+}
+
+function toSegments(path: string): string[] {
+  if (!path || path === "~" || path === "/") return [];
+  return path.replace(/^~\/?/, "").split("/").filter(Boolean);
+}
+
+export function formatPath(segments: string[]): string {
+  return segments.length ? segments.join("/") : "~";
+}
+
+function joinPath(segments: string[]): string {
+  return `/${["home", "hannahl123", ...segments].join("/")}`;
+}
+
+function children(segments: string[], data: SiteData): DirListing | null {
+  if (segments.length === 0) {
+    return { dirs: ["about", "experience", "projects", "contact", "resume"], files: [] };
+  }
+  const [head, ...rest] = segments;
+  const leaf = (files: string[]): DirListing | null => (rest.length ? null : { dirs: [], files });
+  switch (head) {
+    case "about":
+      return leaf(["about.md"]);
+    case "contact":
+      return leaf([]);
+    case "resume":
+      return leaf(["resume.pdf"]);
+    case "projects":
+      return rest.length ? null : { dirs: [], files: data.projects.map((p) => p.slug) };
+    case "experience":
+      return rest.length ? null : { dirs: [], files: data.jobs.map((j) => slugify(j.company)) };
+    default:
+      return null;
+  }
+}
+
+export function dirsIn(cwd: string, data: SiteData): string[] {
+  return children(toSegments(cwd), data)?.dirs ?? [];
+}
+
+function resolveDir(cwd: string, arg: string): string | null {
+  const start = arg.startsWith("~") ? [] : toSegments(cwd);
+  const target = arg.startsWith("~") ? arg.slice(1) : arg;
+  const segments = [...start];
+  for (const part of target.split("/").filter(Boolean)) {
+    if (part === ".") continue;
+    if (part === "..") {
+      segments.pop();
+      continue;
+    }
+    segments.push(part);
+  }
+  return segments.length ? formatPath(segments) : "~";
+}
+
+function sectionBlocks(dir: string, data: SiteData): Block[] | null {
+  const { profile } = data;
+  switch (dir) {
+    case "about":
+      return [t(profile.name, "pink"), ...profile.about.map((p) => t(p))];
+    case "experience":
+      return data.jobs.map((job): Block => ({ type: "job", job }));
+    case "projects":
+      return [
+        { type: "list", items: data.projects.map((p) => p.slug), tone: "mint" },
+        t("try: open <project>", "muted"),
+      ];
+    case "contact":
+      return [t("say hi! ✿", "pink"), contactLinks(data)];
+    case "resume":
+      return [t("resume.pdf", "mint")];
+    default:
+      return null;
+  }
+}
+
+export function runCommand(input: string, data: SiteData, cwd = "~"): CommandResult {
   const line = input.trim().replace(/\s+/g, " ");
   if (!line) return { blocks: [] };
   const [rawCmd, ...rest] = line.split(" ");
@@ -89,7 +175,7 @@ export function runCommand(input: string, data: SiteData): CommandResult {
         blocks: [
           t("available commands:", "muted"),
           ...COMMANDS.map((c) => t(`  ${c.padEnd(11)} ${HELP[c]}`)),
-          t("tip: tab completes, ↑/↓ for history", "muted"),
+          t("tip: tab completes, ↑/↓ for history, ⌘K clears", "muted"),
         ],
       };
     case "whoami":
@@ -102,18 +188,17 @@ export function runCommand(input: string, data: SiteData): CommandResult {
         ],
       };
     case "about":
-      return { blocks: [t(profile.name, "pink"), ...profile.about.map((p) => t(p))] };
+      return { blocks: sectionBlocks("about", data)! };
     case "experience":
-      return { blocks: data.jobs.map((job): Block => ({ type: "job", job })) };
+      return { blocks: sectionBlocks("experience", data)! };
     case "projects":
-      return {
-        blocks: [
-          { type: "list", items: data.projects.map((p) => `${p.slug}/`), tone: "mint" },
-          t("try: open <project>", "muted"),
-        ],
-      };
+      return { blocks: sectionBlocks("projects", data)! };
     case "open": {
       if (!arg) return { blocks: [t("usage: open <project>", "muted")] };
+      const lower = arg.toLowerCase();
+      if (lower === "resume" || lower === "resume.pdf") {
+        return openResume(data, [t("opening resume.pdf…", "muted")]);
+      }
       const { match, candidates } = findProject(arg, data.projects);
       if (match) {
         const items = Object.entries(match.links).map(([k, href]) => ({ label: LINK_LABELS[k] ?? k, href: href! }));
@@ -126,7 +211,7 @@ export function runCommand(input: string, data: SiteData): CommandResult {
         return {
           blocks: [
             t(`'${arg}' could be:`, "muted"),
-            { type: "list", items: candidates.map((p) => `${p.slug}/`), tone: "mint" },
+            { type: "list", items: candidates.map((p) => p.slug), tone: "mint" },
           ],
         };
       }
@@ -144,15 +229,32 @@ export function runCommand(input: string, data: SiteData): CommandResult {
       }
       return { blocks: [t("hannah is not in the sudoers file. this incident will be reported ✿", "error")] };
     case "contact":
-      return { blocks: [t("say hi! ✿", "pink"), contactLinks(data)] };
+      return { blocks: sectionBlocks("contact", data)! };
     case "clear":
       return { blocks: [], effect: { kind: "clear" } };
-    case "ls":
-      return { blocks: [{ type: "list", items: ["about.md", "work.log", "projects/", "resume.pdf"], tone: "mint" }] };
+    case "ask":
+      return { blocks: [t("usage: ask <question>", "muted")] };
+    case "ls": {
+      if (cwd === "contact") return { blocks: sectionBlocks("contact", data)! };
+      const listing = children(toSegments(cwd), data);
+      const items = [...(listing?.dirs.map((d) => `${d}/`) ?? []), ...(listing?.files ?? [])];
+      return { blocks: [{ type: "list", items, tone: "mint" }] };
+    }
     case "pwd":
-      return { blocks: [t("/home/hannah")] };
-    case "cd":
-      return { blocks: [t("nice try — this terminal only has one room ✿", "muted")] };
+      return { blocks: [t(joinPath(toSegments(cwd)))] };
+    case "cd": {
+      if (!arg) return { blocks: [], cwd: "~" };
+      const next = resolveDir(cwd, arg);
+      if (!next || !children(toSegments(next), data)) {
+        const { match } = findProject(arg, data.projects);
+        if (match) {
+          return { blocks: [t(`'${arg}' is a project, not a directory — try: open ${match.slug}`, "muted")] };
+        }
+        return { blocks: [t(`cd: no such directory: ${arg}`, "error")] };
+      }
+      const blocks = sectionBlocks(next, data) ?? [];
+      return { blocks, cwd: next };
+    }
     default:
       return { blocks: [t(`command not found: ${cmd} — try 'help'`, "error")] };
   }

@@ -1,0 +1,9 @@
+name = "hannahl-chat"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://hannahl123.github.io,http://localhost:4321"
+DEEPSEEK_MODEL = "deepseek-flash"
+# Set the API key as a secret instead of putting it here:
+#   npx wrangler secret put DEEPSEEK_API_KEY --config worker/wrangler.toml

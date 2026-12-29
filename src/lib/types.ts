@@ -7,6 +7,9 @@ export interface Profile {
   about: string[];
   resume: string;
   socials: { github: string; linkedin: string; email: string; instagram: string };
+  interests?: string[];
+  personality?: string[];
+  faq?: { q: string; a: string }[];
 }
 
 export interface Job {

@@ -43,4 +43,9 @@ export const profileSchema = z.object({
     email: z.email(),
     instagram: httpUrl,
   }),
+  interests: z.array(z.string().min(1)).default([]),
+  personality: z.array(z.string().min(1)).default([]),
+  faq: z
+    .array(z.object({ q: z.string().min(1), a: z.string().min(1) }))
+    .default([]),
 });
